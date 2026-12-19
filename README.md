@@ -298,8 +298,11 @@ perimeterWindows.forEach((item, i) => {
 
 [`examples/laundry`](examples/laundry) draws an LG top-load washer and a GE dryer as inline SVG, animated with CSS for each washer stage (detecting, filling, washing, soaking, rinsing, spinning, draining, paused, finished, error, off) and for the dryer (running / off). It reads the [LG SmartThinQ Sensors](https://github.com/ollo69/ha-smartthinq-sensors) washer entities and a dryer power sensor.
 
-1. Paste `laundry-appliances.js` at the top of `config/config.js` and set the entity ids, the dryer power threshold and the hide-when-off options in its `LAUNDRY` object.
-2. Add the module entry from `config.laundry.js`, with your own host and token.
+1. At the top of `config/config.js`, import the helper:
+   ```javascript
+   const { laundrySections } = require(`${__dirname}/../modules/MMM-HomeAssistantDisplay/examples/laundry/laundry-appliances.js`);
+   ```
+2. Add the module entry from `config.laundry.js`, with your own host and token and `sections: laundrySections()`. Pass options to change the entity ids, the dryer power threshold or the hide-when-off settings, for example `laundrySections({ hideDryerWhenOff: true })`.
 3. Append `custom.css` to `css/custom.css`.
 
 Open `preview.html` from a local web server to see every state with sample data.

@@ -1,10 +1,18 @@
-/* Add this entry to the `modules: [ ... ]` array in MagicMirror/config/config.js.
- * laundry-appliances.js must be pasted above `let config = {` first.
+/* 1. At the top of MagicMirror/config/config.js, above `let config = {`: */
+
+const { laundrySections } = require(`${__dirname}/../modules/MMM-HomeAssistantDisplay/examples/laundry/laundry-appliances.js`);
+
+/* 2. In the `modules: [ ... ]` array. Copy host, port, useTLS, ignoreCert and
+ * token from your existing MMM-HomeAssistantDisplay entry.
  *
- * Copy host, port, useTLS, ignoreCert and token from your existing
- * MMM-HomeAssistantDisplay entry so the connection stays exactly as it is.
- * Or, to keep one connection, add `class: "laundry"` and
- * `...laundrySections()` to that entry's own config instead.
+ * laundrySections() takes optional overrides, for example:
+ *   laundrySections({
+ *     hideWasherWhenOff: false,
+ *     hideDryerWhenOff: true,
+ *     dryerPowerThreshold: 0,
+ *     washer: { eta: "sensor.washer_eta" },
+ *     dryer: { power: "sensor.dryer_power_minute_average" }
+ *   })
  */
 {
 	module: "MMM-HomeAssistantDisplay",
@@ -15,7 +23,7 @@
 		useTLS: false,
 		ignoreCert: true,
 		token: "YOUR_EXISTING_TOKEN",
-		title: "Laundry",
+		title: "Laundry Status",
 		class: "laundry",
 		animationSpeed: 0,
 		sections: laundrySections()

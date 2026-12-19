@@ -1,7 +1,12 @@
 /* Laundry appliances for MMM-HomeAssistantDisplay
  *
- * Paste this whole file at the top of MagicMirror/config/config.js, above
- * `let config = {`, then add the module entry from config.laundry.js.
+ * Import it at the top of MagicMirror/config/config.js:
+ *
+ *   const { laundrySections } = require(`${__dirname}/../modules/MMM-HomeAssistantDisplay/examples/laundry/laundry-appliances.js`);
+ *
+ * then use `sections: laundrySections()` in the module entry, passing any
+ * options to override the defaults in LAUNDRY below, for example
+ * `laundrySections({ hideDryerWhenOff: true, dryerPowerThreshold: 5 })`.
  * The matching animations live in custom.css (append it to css/custom.css).
  *
  * The SVG artwork is static: each state is a class on the wrapper
@@ -260,7 +265,11 @@ function laundryDryerJinja () {
 
 /* ------------------------------------------------------------ Sections -- */
 
-function laundrySections () {
+function laundrySections (options = {}) {
+	const { washer, dryer, ...rest } = options;
+	Object.assign(LAUNDRY, rest);
+	Object.assign(LAUNDRY.washer, washer);
+	Object.assign(LAUNDRY.dryer, dryer);
 	const W = LAUNDRY.washer;
 	const washerEntities = [W.power, W.remaining, W.runState, W.course, W.errorBinary, W.errorText, W.eta];
 	const dryerEntities = [LAUNDRY.dryer.power];
@@ -322,4 +331,9 @@ function laundrySections () {
 {%- endif -%}</div>{%- endif -%}`
 		}
 	];
+}
+
+// Lets config.js load this file with require(). Harmless if pasted instead.
+if (typeof module !== "undefined" && module.exports) {
+	module.exports = { LAUNDRY, laundrySections, laundryWasherSvg, laundryDryerSvg };
 }
