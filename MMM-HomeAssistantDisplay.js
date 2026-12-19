@@ -55,9 +55,9 @@ Module.register("MMM-HomeAssistantDisplay", {
 				}
 				// Set up a timer to trigger re-rendering outside of any entity state update
 				if (section.refreshTimer) {
+					// The rendered result updates the DOM, and only if it changed.
 					setInterval(() => {
 						this.renderTemplates("timeout");
-						this.updateDom();
 					}, section.refreshTimer * 1000);
 				}
 			}
@@ -76,6 +76,10 @@ Module.register("MMM-HomeAssistantDisplay", {
 	getDom: function () {
 		var self = this;
 		var wrapper = document.createElement("div");
+		// Section elements currently in the DOM, so a changed section can be
+		// updated in place without rebuilding (and restarting animations in)
+		// the other sections.
+		this.sectionElements = {};
 		if (this.config.class) {
 			wrapper.className += this.config.class;
 		}
@@ -95,6 +99,7 @@ Module.register("MMM-HomeAssistantDisplay", {
 				}
 				sectionWrapper.innerHTML = this.config.sections[section].render;
 				wrapper.appendChild(sectionWrapper);
+				this.sectionElements[section] = sectionWrapper;
 			}
 		}
 		return wrapper;
@@ -154,24 +159,38 @@ Module.register("MMM-HomeAssistantDisplay", {
 	socketNotificationReceived: function (notification, payload) {
 		if (payload.identifier === this.identifier) {
 			switch (notification) {
-				case "MODULE_DISPLAY_RENDERED":
-
-					if (payload.render.toLowerCase() === "true" || payload.render.toLowerCase() === "on") {
-						this.displayModule = true;
-					} else {
-						this.displayModule = false;
+				case "MODULE_DISPLAY_RENDERED": {
+					const render = String(payload.render).trim().toLowerCase();
+					const display = render === "true" || render === "on";
+					if (display === this.displayModule) {
+						break;
 					}
-
+					this.displayModule = display;
 					this.updateDom();
 					break;
+				}
 				case "CHANGED_STATE":
+					// Each rendered template updates the DOM when its result arrives.
 					this.renderTemplates(payload.cause);
+					break;
+				case "SECTION_DISPLAY_RENDERED": {
+					const section = this.config.sections[payload.section];
+					const render = typeof payload.render === "string" ? payload.render.trim() : payload.render;
+					if (render === section.render) {
+						// Unchanged: leave the DOM, and any running CSS animation, alone.
+						break;
+					}
+					const hadContent = Boolean(section.render);
+					section.render = render;
+					const el = this.sectionElements && this.sectionElements[payload.section];
+					if (render && hadContent && el && el.isConnected && this.displayModule) {
+						// Replace only this section's markup.
+						el.innerHTML = render;
+						break;
+					}
 					this.updateDom();
 					break;
-				case "SECTION_DISPLAY_RENDERED":
-					this.config.sections[payload.section].render = payload.render;
-					this.updateDom();
-					break;
+				}
 				case "HASSWS_DISCONNECTED":
 					this.sendSocketNotification("RECONNECT_WS", this.config);
 					break;

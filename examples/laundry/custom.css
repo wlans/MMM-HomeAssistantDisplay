@@ -1,0 +1,235 @@
+/* ===== Laundry appliances (MMM-HomeAssistantDisplay) =====================
+ * Append to MagicMirror/css/custom.css.
+ * Only transform and opacity are animated, so the Raspberry Pi never has to
+ * re-run layout; no filters or blurs are used.
+ */
+
+.laundry {
+	--laundry-w: 140px;
+	display: grid;
+	grid-template-columns: repeat(2, var(--laundry-w));
+	column-gap: 30px;
+	row-gap: 8px;
+	justify-content: start;
+	background: transparent;
+}
+
+.laundry .laundry-washer-art,
+.laundry .laundry-washer-lcd { grid-area: 1 / 1; }
+.laundry .laundry-washer-info { grid-area: 2 / 1; }
+.laundry .laundry-dryer-art { grid-area: 1 / 2; }
+.laundry .laundry-dryer-info { grid-area: 2 / 2; }
+
+/* Washer hidden (hideWasherWhenOff): move the dryer into the first column. */
+.laundry:not(:has(.laundry-washer-art)) .laundry-dryer-art { grid-column: 1; }
+.laundry:not(:has(.laundry-washer-info)) .laundry-dryer-info { grid-column: 1; }
+
+.laundry .laundry-svg {
+	display: block;
+	width: var(--laundry-w);
+	height: auto;
+	overflow: visible;
+}
+
+/* Everything inside the SVGs is drawn around its own origin. */
+.laundry .laundry-svg g,
+.laundry .laundry-svg path,
+.laundry .laundry-svg circle {
+	transform-origin: 0 0;
+	transform-box: view-box;
+}
+
+/* ----- Text ------------------------------------------------------------- */
+
+.laundry .laundry-info {
+	width: var(--laundry-w);
+	text-align: center;
+	line-height: 1.25;
+}
+
+.laundry .laundry-title {
+	color: #fff;
+	font-size: 20px;
+	font-weight: 400;
+}
+
+.laundry .laundry-title.is-dim { color: #9a9a9a; }
+
+.laundry .laundry-sub,
+.laundry .laundry-meta {
+	color: #999;
+	font-size: 14px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.laundry .laundry-meta {
+	color: #bbb;
+	white-space: normal;
+}
+.laundry .laundry-sub.is-error { color: #f07070; }
+
+/* The washer's display window, laid over the artwork's control panel. */
+.laundry .laundry-washer-lcd {
+	position: relative;
+	align-self: start;
+	width: var(--laundry-w);
+	aspect-ratio: 120 / 156;
+	pointer-events: none;
+}
+
+.laundry .laundry-lcd {
+	position: absolute;
+	left: 70%;
+	top: 13.8%;
+	transform: translate(-50%, -50%);
+	color: #9fd8ff;
+	font-family: "Helvetica Neue", Arial, sans-serif;
+	font-size: calc(var(--laundry-w) * 0.075);
+	letter-spacing: 0.02em;
+	white-space: nowrap;
+}
+
+.laundry .laundry-lcd.is-error { color: #f07070; }
+.laundry .laundry-lcd.is-paused { animation: laundry-blink 1.6s steps(2, jump-none) infinite; }
+
+/* ----- Shared ----------------------------------------------------------- */
+
+.laundry .laundry-led { fill: #2b2e31; }
+
+.laundry .laundry-badge {
+	opacity: 0;
+	transform: scale(0.6);
+}
+
+@keyframes laundry-blink { 50% { opacity: 0.25; } }
+
+@keyframes laundry-pop {
+	0% { opacity: 0; transform: scale(0.6); }
+	70% { opacity: 1; transform: scale(1.08); }
+	100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes laundry-pulse {
+	0%, 100% { opacity: 1; }
+	50% { opacity: 0.55; }
+}
+
+@keyframes laundry-spin { to { transform: rotate(360deg); } }
+
+/* ----- Washer ------------------------------------------------------------ */
+
+/* Water: the group sets the level, the path inside slides for the waves.
+ * Coordinates are in the tub's own space: 0 is the centre, 44 the bottom. */
+.laundry .lw-water { opacity: 0; transform: translateY(46px); }
+.laundry .lw-bubbles circle { opacity: 0; }
+
+.laundry .laundry-washer:not(.is-off, .is-unavailable, .is-finished, .is-error) .lw-led { fill: #7fe0a6; }
+.laundry .laundry-washer.is-paused .lw-led { fill: #f2c46d; }
+.laundry .laundry-washer.is-error .lw-led { fill: #f07070; }
+
+@keyframes lw-wave { to { transform: translateX(15px); } }
+@keyframes lw-fill { from { transform: translateY(44px); } to { transform: translateY(4px); } }
+@keyframes lw-drain { from { transform: translateY(6px); } to { transform: translateY(46px); } }
+@keyframes lw-agitate { from { transform: rotate(-26deg); } to { transform: rotate(26deg); } }
+@keyframes lw-sway { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+@keyframes lw-detect {
+	0%, 34%, 100% { transform: rotate(0deg); }
+	8% { transform: rotate(14deg); }
+	17% { transform: rotate(-10deg); }
+	26% { transform: rotate(4deg); }
+}
+@keyframes lw-bubble {
+	0% { opacity: 0; transform: translateY(8px) scale(0.6); }
+	25% { opacity: 0.9; }
+	100% { opacity: 0; transform: translateY(-30px) scale(1.15); }
+}
+
+/* Detecting: short drum movements, then a pause. */
+.laundry .laundry-washer.is-detecting .lw-clothes { animation: lw-detect 2.6s ease-in-out infinite; }
+
+/* Filling: rising water. */
+.laundry .laundry-washer.is-filling .lw-water { opacity: 1; animation: lw-fill 7s ease-out infinite; }
+.laundry .laundry-washer.is-filling .lw-wave { animation: lw-wave 1.6s linear infinite; }
+
+/* Washing: clothes agitate back and forth in the water. */
+.laundry .laundry-washer.is-washing .lw-water { opacity: 1; transform: translateY(6px); }
+.laundry .laundry-washer.is-washing .lw-wave { animation: lw-wave 0.9s linear infinite; }
+.laundry .laundry-washer.is-washing .lw-clothes { animation: lw-agitate 0.9s ease-in-out infinite alternate; }
+
+/* Soaking: gentle water movement. */
+.laundry .laundry-washer.is-soaking .lw-water { opacity: 1; transform: translateY(4px); }
+.laundry .laundry-washer.is-soaking .lw-wave { animation: lw-wave 4s linear infinite; }
+.laundry .laundry-washer.is-soaking .lw-clothes { animation: lw-sway 5s ease-in-out infinite alternate; }
+
+/* Rinsing: moving water and bubbles. */
+.laundry .laundry-washer.is-rinsing .lw-water { opacity: 1; transform: translateY(8px); }
+.laundry .laundry-washer.is-rinsing .lw-wave { animation: lw-wave 1.3s linear infinite; }
+.laundry .laundry-washer.is-rinsing .lw-clothes { animation: lw-agitate 1.6s ease-in-out infinite alternate; }
+.laundry .laundry-washer.is-rinsing .lw-bubbles circle { animation: lw-bubble 2.4s ease-out infinite; }
+.laundry .laundry-washer.is-rinsing .lw-bubbles circle:nth-child(2) { animation-delay: -0.6s; }
+.laundry .laundry-washer.is-rinsing .lw-bubbles circle:nth-child(3) { animation-delay: -1.2s; }
+.laundry .laundry-washer.is-rinsing .lw-bubbles circle:nth-child(4) { animation-delay: -1.8s; }
+
+/* Spinning: rapid drum rotation, no water. */
+.laundry .laundry-washer.is-spinning .lw-clothes,
+.laundry .laundry-washer.is-spinning .lw-drum { animation: laundry-spin 0.45s linear infinite; }
+
+/* Draining: falling water level. */
+.laundry .laundry-washer.is-draining .lw-water { opacity: 1; animation: lw-drain 6s ease-in infinite; }
+.laundry .laundry-washer.is-draining .lw-wave { animation: lw-wave 2.4s linear infinite; }
+
+/* Paused: water stays, drum still. */
+.laundry .laundry-washer.is-paused .lw-water { opacity: 1; transform: translateY(12px); }
+
+/* Finished / Error badges on the glass. */
+.laundry .laundry-washer.is-finished .lw-done { animation: laundry-pop 0.6s ease-out forwards; }
+.laundry .laundry-washer.is-error .lw-err {
+	opacity: 1;
+	transform: none;
+	animation: laundry-pulse 1.8s ease-in-out infinite;
+}
+
+.laundry .laundry-washer.is-off .laundry-svg,
+.laundry .laundry-washer.is-unavailable .laundry-svg { opacity: 0.85; }
+
+/* ----- Dryer ------------------------------------------------------------- */
+
+.laundry .ld-heat path { opacity: 0; }
+
+@keyframes ld-tumble-a {
+	0% { transform: rotate(0deg); }
+	45% { transform: rotate(115deg); }
+	60% { transform: rotate(100deg); }
+	100% { transform: rotate(360deg); }
+}
+@keyframes ld-tumble-b {
+	0% { transform: rotate(0deg); }
+	40% { transform: rotate(-95deg); }
+	55% { transform: rotate(-80deg); }
+	100% { transform: rotate(-360deg); }
+}
+@keyframes ld-heat {
+	0% { opacity: 0; transform: translateY(6px); }
+	40% { opacity: 0.45; }
+	100% { opacity: 0; transform: translateY(-8px); }
+}
+@keyframes ld-led { 50% { opacity: 0.6; } }
+
+.laundry .laundry-dryer.is-running .ld-drum { animation: laundry-spin 2.2s linear infinite; }
+.laundry .laundry-dryer.is-running .ld-c1 { animation: ld-tumble-a 2.2s ease-in-out infinite; }
+.laundry .laundry-dryer.is-running .ld-c2 { animation: ld-tumble-b 2.9s ease-in-out infinite; }
+.laundry .laundry-dryer.is-running .ld-heat path { animation: ld-heat 2.6s ease-out infinite; }
+.laundry .laundry-dryer.is-running .ld-heat path:nth-child(2) { animation-delay: -0.9s; }
+.laundry .laundry-dryer.is-running .ld-heat path:nth-child(3) { animation-delay: -1.7s; }
+.laundry .laundry-dryer.is-running .ld-led { fill: #7fe0a6; animation: ld-led 3s ease-in-out infinite; }
+
+.laundry .laundry-dryer:not(.is-running) .laundry-svg { opacity: 0.85; }
+
+/* ----- Reduced motion ---------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+	.laundry .laundry-svg *,
+	.laundry .laundry-lcd { animation-duration: 0s !important; animation-iteration-count: 1 !important; }
+}

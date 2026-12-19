@@ -294,6 +294,18 @@ perimeterWindows.forEach((item, i) => {
 },
 ```
 
+#### Animated Laundry Appliances
+
+[`examples/laundry`](examples/laundry) draws an LG top-load washer and a GE dryer as inline SVG, animated with CSS for each washer stage (detecting, filling, washing, soaking, rinsing, spinning, draining, paused, finished, error, off) and for the dryer (running / off). It reads the [LG SmartThinQ Sensors](https://github.com/ollo69/ha-smartthinq-sensors) washer entities and a dryer power sensor.
+
+1. Paste `laundry-appliances.js` at the top of `config/config.js` and set the entity ids, the dryer power threshold and the hide-when-off options in its `LAUNDRY` object.
+2. Add the module entry from `config.laundry.js`, with your own host and token.
+3. Append `custom.css` to `css/custom.css`.
+
+Open `preview.html` from a local web server to see every state with sample data.
+
+Sections now update in place: a section whose rendered template has not changed is left alone, and a changed one replaces only its own markup. This keeps CSS animations in other sections from restarting on every state change.
+
 ### License
 The MIT License (MIT)
 =====================

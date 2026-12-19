@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Laundry appliances preview</title>
+<link rel="stylesheet" href="custom.css">
+<style>
+	body { background: #000; color: #fff; font-family: "Roboto Condensed", "Helvetica Neue", Arial, sans-serif; margin: 24px; }
+	h1 { font-weight: 400; font-size: 18px; color: #aaa; }
+	.grid { display: flex; flex-wrap: wrap; gap: 18px; }
+	.card { border: 1px solid #222; border-radius: 10px; padding: 14px; }
+	/* One appliance per card: reuse the module's grid with a single column. */
+	.card .laundry { grid-template-columns: var(--laundry-w); }
+	.card .laundry .laundry-dryer-art { grid-area: 1 / 1; }
+	.card .laundry .laundry-dryer-info { grid-area: 2 / 1; }
+</style>
+</head>
+<body>
+<h1>Washer states (sample data) · dryer states · same SVG and CSS as the MagicMirror config</h1>
+<div class="grid" id="grid"></div>
+<script src="laundry-appliances.js"></script>
+<script>
+	const washer = [
+		["detecting", "Detecting", "Normal", "1:02"],
+		["filling", "Filling", "Normal", "0:58"],
+		["washing", "Washing", "Normal", "0:42"],
+		["soaking", "Soaking", "Bulky", "0:35"],
+		["rinsing", "Rinsing", "Normal", "0:18"],
+		["spinning", "Spinning", "Normal", "0:07"],
+		["draining", "Draining", "Normal", "0:03"],
+		["paused", "Paused", "Normal", "0:24"],
+		["finished", "Finished", "Normal", "End"],
+		["off", "Off", "", ""],
+		["error", "Error", "", "Err"]
+	];
+	const grid = document.getElementById("grid");
+	const add = (html) => {
+		const card = document.createElement("div");
+		card.className = "card";
+		card.innerHTML = `<div class="laundry">${html}</div>`;
+		grid.appendChild(card);
+	};
+	for (const [s, label, course, lcd] of washer) {
+		const active = !["finished", "off", "error"].includes(s);
+		let sub = course;
+		if (s === "finished") sub = "Normal · Laundry ready";
+		if (s === "off") sub = "Idle";
+		if (s === "error") sub = "UE: unbalanced load";
+		const meta = active ? `<div class="laundry-meta">${parseInt(lcd.split(":")[1], 10)} min left · done 3:42 PM</div>` : "";
+		add(`<div class="laundry-washer-art"><div class="laundry-appliance laundry-washer is-${s}">${laundryWasherSvg()}</div></div>
+			<div class="laundry-washer-lcd"><div class="laundry-lcd-box">${lcd ? `<span class="laundry-lcd${s === "error" ? " is-error" : ""}${s === "paused" ? " is-paused" : ""}">${lcd}</span>` : ""}</div></div>
+			<div class="laundry-washer-info"><div class="laundry-info"><div class="laundry-title">${label}</div><div class="laundry-sub${s === "error" ? " is-error" : ""}">${sub}</div>${meta}</div></div>`);
+	}
+	for (const [s, title, sub, dim] of [["running", "Drying", "Running", ""], ["off", "Off", "Idle", " is-dim"]]) {
+		add(`<div class="laundry-dryer-art"><div class="laundry-appliance laundry-dryer is-${s}">${laundryDryerSvg()}</div></div>
+			<div class="laundry-dryer-info"><div class="laundry-info"><div class="laundry-title${dim}">${title}</div><div class="laundry-sub">${sub}</div></div></div>`);
+	}
+</script>
+</body>
+</html>
