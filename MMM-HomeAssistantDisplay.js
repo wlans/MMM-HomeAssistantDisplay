@@ -21,7 +21,10 @@ Module.register("MMM-HomeAssistantDisplay", {
 		moduleTriggerEntities: false,
 		animationSpeed: 3000,
 		sections: [],
-		class: ""
+		class: "",
+		// true, or an options object, to show the animated washer and dryer.
+		// See laundry/laundry.js for the options.
+		laundry: false
 	},
 	requiresVersion: "2.1.0", // Required version of MagicMirror
 	start: function () {
@@ -30,6 +33,7 @@ Module.register("MMM-HomeAssistantDisplay", {
 		this.loaded = false;
 		this.displayModule = false;
 		this.config.identifier = this.identifier;
+		this.setupLaundry();
 		this.sendSocketNotification("CONNECT", this.config);
 
 		// Setup the watched entity for the module display
@@ -64,6 +68,19 @@ Module.register("MMM-HomeAssistantDisplay", {
 		}
 		this.renderTemplates("foo");
 		self.updateDom(self.config.animationSpeed);
+	},
+	// Laundry mode: add the washer and dryer sections (built by
+	// laundry/laundry.js) after any configured sections.
+	setupLaundry: function () {
+		if (!this.config.laundry) {
+			return;
+		}
+		if (typeof laundrySections !== "function") {
+			Log.error(`${this.name}: laundry/laundry.js did not load; laundry display disabled.`);
+			return;
+		}
+		this.config.sections = (this.config.sections || []).concat(laundrySections(this.config.laundry));
+		this.config.class = this.config.class ? `${this.config.class} laundry` : "laundry";
 	},
 	isEmpty: function (obj) {
 		for (var key in obj) {
@@ -117,11 +134,15 @@ Module.register("MMM-HomeAssistantDisplay", {
 	},
 
 	getScripts: function () {
-		return [];
+		return this.config.laundry ? [this.file("laundry/laundry.js")] : [];
 	},
 
 	getStyles: function () {
-		return ["modules/MMM-HomeAssistantDisplay/node_modules/@mdi/font/css/materialdesignicons.min.css"];
+		const styles = ["modules/MMM-HomeAssistantDisplay/node_modules/@mdi/font/css/materialdesignicons.min.css"];
+		if (this.config.laundry) {
+			styles.push(this.file("laundry/laundry.css"));
+		}
+		return styles;
 	},
 
 	// Load translations files

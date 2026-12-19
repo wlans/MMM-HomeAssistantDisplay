@@ -296,16 +296,45 @@ perimeterWindows.forEach((item, i) => {
 
 #### Animated Laundry Appliances
 
-[`examples/laundry`](examples/laundry) draws an LG top-load washer and a GE dryer as inline SVG, animated with CSS for each washer stage (detecting, filling, washing, soaking, rinsing, spinning, draining, paused, finished, error, off) and for the dryer (running / off). It reads the [LG SmartThinQ Sensors](https://github.com/ollo69/ha-smartthinq-sensors) washer entities and a dryer power sensor.
+Set `laundry: true` to show an animated LG top-load washer and GE dryer, drawn as inline SVG with CSS animations for each washer stage (detecting, filling, washing, soaking, rinsing, spinning, draining, paused, finished, error, off) and for the dryer (running / off). It reads the [LG SmartThinQ Sensors](https://github.com/ollo69/ha-smartthinq-sensors) washer entities and a dryer power sensor. The module builds the sections and loads its own styles, so nothing else is needed.
 
-1. At the top of `config/config.js`, import the helper:
-   ```javascript
-   const { laundrySections } = require(`${__dirname}/../modules/MMM-HomeAssistantDisplay/examples/laundry/laundry-appliances.js`);
-   ```
-2. Add the module entry from `config.laundry.js`, with your own host and token and `sections: laundrySections()`. Pass options to change the entity ids, the dryer power threshold or the hide-when-off settings, for example `laundrySections({ hideDryerWhenOff: true })`.
-3. Append `custom.css` to `css/custom.css`.
+```javascript
+{
+    module: "MMM-HomeAssistantDisplay",
+    position: "top_left",
+    config: {
+        host: "YOUR_HOME_ASSISTANT_HOST",
+        token: "YOUR_HOME_ASSISTANT_TOKEN",
+        port: 8123,
+        title: "Laundry Status",
+        laundry: true
+    }
+},
+```
 
-Open `preview.html` from a local web server to see every state with sample data.
+To change the entities or behaviour, pass an object instead of `true`. Every key is optional:
+
+```javascript
+laundry: {
+    hideWasherWhenOff: false,
+    hideDryerWhenOff: false,
+    dryerPowerThreshold: 0,   // dryer runs while whole watts > this
+    washer: {
+        power: "sensor.basement_top_load_washer",
+        remaining: "sensor.basement_top_load_washer_remaining_time",
+        runState: "sensor.basement_top_load_washer_run_state",
+        course: "sensor.basement_top_load_washer_current_course",
+        errorBinary: "binary_sensor.basement_top_load_washer_error_state",
+        errorText: "sensor.basement_top_load_washer_error_state",
+        eta: "sensor.washer_eta"
+    },
+    dryer: {
+        power: "sensor.dryer_power_minute_average"
+    }
+}
+```
+
+Any `sections` you configure are kept and shown before the laundry ones. Open `laundry/preview.html` from a local web server to see every state with sample data.
 
 Sections now update in place: a section whose rendered template has not changed is left alone, and a changed one replaces only its own markup. This keeps CSS animations in other sections from restarting on every state change.
 

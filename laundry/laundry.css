@@ -1,5 +1,6 @@
 /* ===== Laundry appliances (MMM-HomeAssistantDisplay) =====================
- * Append to MagicMirror/css/custom.css.
+ * Loaded by the module when `laundry` is enabled. Everything is scoped to
+ * the `.laundry` class, so other modules are unaffected.
  * Only transform and opacity are animated, so the Raspberry Pi never has to
  * re-run layout; no filters or blurs are used.
  */
