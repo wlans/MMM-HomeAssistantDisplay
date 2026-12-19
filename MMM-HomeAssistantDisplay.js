@@ -199,7 +199,13 @@ Module.register("MMM-HomeAssistantDisplay", {
 					break;
 				case "SECTION_DISPLAY_RENDERED": {
 					const section = this.config.sections[payload.section];
-					const render = typeof payload.render === "string" ? payload.render.trim() : payload.render;
+					// The REST client parses responses as JSON, so a template
+					// error arrives as an object ({ message }) instead of text.
+					if (payload.render !== null && typeof payload.render === "object") {
+						Log.error(`${this.name}: template error in section ${payload.section}${section.class ? ` (${section.class})` : ""}: ${payload.render.message || JSON.stringify(payload.render)}`);
+						break;
+					}
+					const render = payload.render === undefined || payload.render === null ? "" : String(payload.render).trim();
 					if (render === section.render) {
 						// Unchanged: leave the DOM, and any running CSS animation, alone.
 						break;
