@@ -69,8 +69,8 @@ Module.register("MMM-HomeAssistantDisplay", {
 		this.renderTemplates("foo");
 		self.updateDom(self.config.animationSpeed);
 	},
-	// Laundry mode: add the washer and dryer sections (built by
-	// laundry/laundry.js) after any configured sections.
+	// Laundry mode: show only the washer and dryer (built by
+	// laundry/laundry.js). Any configured sections are ignored.
 	setupLaundry: function () {
 		if (!this.config.laundry) {
 			return;
@@ -79,7 +79,7 @@ Module.register("MMM-HomeAssistantDisplay", {
 			Log.error(`${this.name}: laundry/laundry.js did not load; laundry display disabled.`);
 			return;
 		}
-		this.config.sections = (this.config.sections || []).concat(laundrySections(this.config.laundry));
+		this.config.sections = laundrySections(this.config.laundry);
 		this.config.class = this.config.class ? `${this.config.class} laundry` : "laundry";
 	},
 	isEmpty: function (obj) {
@@ -114,7 +114,10 @@ Module.register("MMM-HomeAssistantDisplay", {
 				if (this.config.sections[section].class) {
 					sectionWrapper.className += " " + this.config.sections[section].class;
 				}
-				sectionWrapper.innerHTML = this.config.sections[section].render;
+				const art = this.config.sections[section].laundryArt;
+				sectionWrapper.innerHTML = art
+					? laundryArtHtml(art, this.config.sections[section].render)
+					: this.config.sections[section].render;
 				wrapper.appendChild(sectionWrapper);
 				this.sectionElements[section] = sectionWrapper;
 			}
@@ -205,8 +208,13 @@ Module.register("MMM-HomeAssistantDisplay", {
 					section.render = render;
 					const el = this.sectionElements && this.sectionElements[payload.section];
 					if (render && hadContent && el && el.isConnected && this.displayModule) {
-						// Replace only this section's markup.
-						el.innerHTML = render;
+						// Replace only this section's markup. A laundry drawing
+						// only changes its state class.
+						if (section.laundryArt) {
+							laundryArtUpdate(el, section.laundryArt, render);
+						} else {
+							el.innerHTML = render;
+						}
 						break;
 					}
 					this.updateDom();

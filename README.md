@@ -334,7 +334,7 @@ laundry: {
 }
 ```
 
-Any `sections` you configure are kept and shown before the laundry ones. Open `laundry/preview.html` from a local web server to see every state with sample data.
+With `laundry` set, the module shows only the washer and dryer: any `sections` in the same entry are ignored, so use a separate entry for other Home Assistant content. Open `laundry/preview.html` from a local web server to see every state with sample data.
 
 Sections now update in place: a section whose rendered template has not changed is left alone, and a changed one replaces only its own markup. This keeps CSS animations in other sections from restarting on every state change.
 

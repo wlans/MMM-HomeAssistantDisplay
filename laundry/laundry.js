@@ -4,11 +4,11 @@
  * object). laundrySections(options) builds the module's sections; laundry.css
  * holds the animations.
  *
- * The SVG artwork is static: each state is a class on the wrapper
- * (`is-washing`, `is-spinning`, ...) and CSS does the animating. The artwork
- * section only re-renders when the state changes, and the countdown lives in
- * its own section, so the minute-by-minute time updates never restart the
- * drum animation.
+ * The drawings are built here, in the browser, once. Home Assistant only
+ * renders a one-word state for them ("washing", "spinning", ...), which
+ * becomes an `is-<state>` class on the drawing; CSS does the animating.
+ * Changing the class never rebuilds the drawing, and the countdown and text
+ * live in their own sections, so time updates never restart an animation.
  */
 
 // Defaults. Override any of these with `laundry: { ... }` in the module config.
@@ -188,6 +188,35 @@ ${laundryCabinetSvg(id, "GE")}
 </svg>`;
 }
 
+/* ------------------------------------------------------------ Drawings -- */
+
+const LAUNDRY_ART = { washer: laundryWasherSvg, dryer: laundryDryerSvg };
+const laundryArtCache = {};
+
+function laundryArtClass (kind, state) {
+	const safe = String(state).trim().toLowerCase().replace(/[^a-z-]/g, "") || "off";
+	return `laundry-appliance laundry-${kind} is-${safe}`;
+}
+
+// Markup for an art section whose template rendered `state`.
+function laundryArtHtml (kind, state) {
+	if (!laundryArtCache[kind]) {
+		laundryArtCache[kind] = LAUNDRY_ART[kind]();
+	}
+	return `<div class="${laundryArtClass(kind, state)}">${laundryArtCache[kind]}</div>`;
+}
+
+// Switch an art section that is already on screen to a new state, keeping
+// the drawing (and any animation that still applies) in place.
+function laundryArtUpdate (el, kind, state) {
+	const appliance = el.querySelector(".laundry-appliance");
+	if (appliance) {
+		appliance.setAttribute("class", laundryArtClass(kind, state));
+	} else {
+		el.innerHTML = laundryArtHtml(kind, state);
+	}
+}
+
 /* -------------------------------------------------------------- Jinja2 -- */
 
 // Sets `s` (normalized state), `label`, `rs_raw`, `mins`, `eta_txt`,
@@ -280,12 +309,12 @@ function laundrySections (options) {
 	const dryerEntities = [cfg.dryer.power];
 	return [
 		{
-			// Artwork: depends only on the normalized state, so its markup is
-			// identical between renders and the animation keeps running.
+			// Drawing: the template renders only the state word; the module
+			// draws the washer (see laundryArtHtml). Empty when hidden.
 			class: "laundry-washer-art",
+			laundryArt: "washer",
 			triggerEntities: washerEntities,
-			displayTemplate: `${laundryWasherJinja(cfg)}
-{%- if not hidden -%}<div class="laundry-appliance laundry-washer is-{{ s }}">${laundryWasherSvg()}</div>{%- endif -%}`
+			displayTemplate: `${laundryWasherJinja(cfg)}{{ '' if hidden else s }}`
 		},
 		{
 			// The washer's own display window: countdown, End or Err.
@@ -320,9 +349,9 @@ function laundrySections (options) {
 		},
 		{
 			class: "laundry-dryer-art",
+			laundryArt: "dryer",
 			triggerEntities: dryerEntities,
-			displayTemplate: `${laundryDryerJinja(cfg)}
-{%- if not hidden -%}<div class="laundry-appliance laundry-dryer is-{{ s }}">${laundryDryerSvg()}</div>{%- endif -%}`
+			displayTemplate: `${laundryDryerJinja(cfg)}{{ '' if hidden else s }}`
 		},
 		{
 			// No countdown or percentage: the dryer only reports power.
@@ -340,5 +369,5 @@ function laundrySections (options) {
 
 // Also loadable with require() (tests, or older configs that imported it).
 if (typeof module !== "undefined" && module.exports) {
-	module.exports = { LAUNDRY, laundrySections, laundryWasherSvg, laundryDryerSvg };
+	module.exports = { LAUNDRY, laundrySections, laundryWasherSvg, laundryDryerSvg, laundryArtHtml, laundryArtUpdate };
 }
