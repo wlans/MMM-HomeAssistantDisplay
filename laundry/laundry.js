@@ -21,14 +21,20 @@ const LAUNDRY = {
 	// whole watts, is above this. 0 matches the old `| int <= 0` check.
 	dryerPowerThreshold: 0,
 
+	// Washer entities from Home Assistant's built-in LG ThinQ integration.
+	// Leave any of them "" if your washer has no such entity.
 	washer: {
-		power: "sensor.basement_top_load_washer",
-		remaining: "sensor.basement_top_load_washer_remaining_time",
-		runState: "sensor.basement_top_load_washer_run_state",
-		course: "sensor.basement_top_load_washer_current_course",
-		errorBinary: "binary_sensor.basement_top_load_washer_error_state",
-		errorText: "sensor.basement_top_load_washer_error_state",
-		eta: "sensor.washer_eta"
+		// Stage: running, rinsing, spinning, soaking, end, power_off, ...
+		runState: "sensor.basement_top_load_washer_current_status",
+		// Finish time (timestamp), or remaining time as "H:MM" or minutes.
+		remaining: "sensor.basement_top_load_washer_remaining_time_2",
+		// Optional: on/off power sensor, program name, error flag/text and a
+		// separate finish-time sensor. LG ThinQ has no reliable ones.
+		power: "",
+		course: "",
+		errorBinary: "",
+		errorText: "",
+		eta: ""
 	},
 	dryer: {
 		power: "sensor.dryer_power_minute_average"
@@ -220,7 +226,11 @@ function laundryArtUpdate (el, kind, state) {
 /* -------------------------------------------------------------- Jinja2 -- */
 
 // Sets `s` (normalized state), `label`, `rs_raw`, `mins`, `eta_txt`,
-// `course`, `err_msg`. Values verified against ollo69/ha-smartthinq-sensors:
+// `course`, `err_msg`. Home Assistant's LG ThinQ integration reports the
+// stage as an enum: initial, pause, running, detecting, firmware, power_off,
+// reserved, end, rinsing, spinning, soaking, error; its remaining time is a
+// finish timestamp, counted down here (the LCD section refreshes every
+// minute). Also verified against ollo69/ha-smartthinq-sensors:
 // run_state is the translated text ("Detecting", "Washing", "Rinsing",
 // "Spinning", "Paused", "Finished", "Standby", "Delay Set", "Rinse Hold",
 // "Cool Down", "Error", ...) or "-" when off; models with their own language
@@ -229,14 +239,16 @@ function laundryArtUpdate (el, kind, state) {
 // "H:MM". The error binary sensor is on/off.
 function laundryWasherJinja (cfg) {
 	const W = cfg.washer;
+	// Entities left "" read as unknown, without asking Home Assistant.
+	const st = (id) => (id ? `states('${id}')` : "'unknown'");
 	return `
-{%- set rs_raw = states('${W.runState}') | string | trim -%}
+{%- set rs_raw = ${st(W.runState)} | string | trim -%}
 {%- set rs = rs_raw | lower | replace('_', ' ') | regex_replace('^@?(wm )?(state )?', '') | regex_replace(' w$', '') | trim -%}
-{%- set pw = states('${W.power}') | lower | trim -%}
+{%- set pw = ${st(W.power)} | lower | trim -%}
 {%- set benign = ['', '-', 'off', 'none', 'no error', 'no_error', 'noerror', 'error_noerror', 'error noerror', 'error_noerror_title', 'ok', 'false', '0', 'unknown', 'unavailable'] -%}
-{%- set et_raw = states('${W.errorText}') | string | trim -%}
+{%- set et_raw = ${st(W.errorText)} | string | trim -%}
 {%- set et = et_raw | lower -%}
-{%- set has_err = is_state('${W.errorBinary}', 'on') or et not in benign or rs == 'error' -%}
+{%- set has_err = ${W.errorBinary ? `is_state('${W.errorBinary}', 'on')` : "false"} or et not in benign or rs == 'error' -%}
 {%- set err_msg = et_raw if et not in benign and et not in ['on', 'problem', 'true', '1'] else '' -%}
 {%- set off_words = ['', '-', 'none', 'off', 'power off', 'standby', 'initial', 'unknown', 'unavailable'] -%}
 {%- if has_err -%}{%- set s = 'error' -%}
@@ -257,22 +269,27 @@ function laundryWasherJinja (cfg) {
 {%- set stage = (rs_raw if rs_raw[:1] != '@' else rs) | replace('_', ' ') | title -%}
 {%- set label = labels.get(s, stage) -%}
 {%- set active = s in ['detecting', 'filling', 'washing', 'soaking', 'rinsing', 'spinning', 'draining', 'paused', 'other'] -%}
-{%- set rt = states('${W.remaining}') | string | trim -%}
+{%- set rt = ${st(W.remaining)} | string | trim -%}
 {%- set mins = 0 -%}
-{%- if rt is match('^[0-9]+:[0-9]{2}') -%}{%- set p = rt.split(':') -%}{%- set mins = (p[0] | int(0)) * 60 + (p[1] | int(0)) -%}
+{%- set end_dt = none -%}
+{%- if rt is match('^[0-9]{4}-[0-9]{2}-[0-9]{2}') -%}
+	{%- set end_dt = as_datetime(rt) -%}
+	{%- if end_dt -%}{%- set mins = [((end_dt - now()).total_seconds() / 60) | round(0, 'ceil') | int, 0] | max -%}{%- endif -%}
+{%- elif rt is match('^[0-9]+:[0-9]{2}') -%}{%- set p = rt.split(':') -%}{%- set mins = (p[0] | int(0)) * 60 + (p[1] | int(0)) -%}
 {%- elif rt is match('^[0-9]+(\\\\.[0-9]+)?$') -%}{%- set mins = rt | float(0) | round(0) | int -%}
 {%- endif -%}
-{%- set eta_raw = states('${W.eta}') | string | trim -%}
+{%- set eta_raw = ${st(W.eta)} | string | trim -%}
 {%- set eta_txt = '' -%}
 {%- if active -%}
 	{%- if eta_raw is match('^[0-9]{4}-[0-9]{2}-[0-9]{2}') -%}
 		{%- set eta_dt = as_datetime(eta_raw) -%}
 		{%- if eta_dt -%}{%- set eta_txt = as_local(eta_dt).strftime('%-I:%M %p') -%}{%- endif -%}
 	{%- elif eta_raw | lower not in ['unknown', 'unavailable', 'none', '-', ''] -%}{%- set eta_txt = eta_raw -%}
+	{%- elif end_dt and mins > 0 -%}{%- set eta_txt = as_local(end_dt).strftime('%-I:%M %p') -%}
 	{%- elif mins > 0 and s != 'paused' -%}{%- set eta_txt = (now() + timedelta(minutes=mins)).strftime('%-I:%M %p') -%}
 	{%- endif -%}
 {%- endif -%}
-{%- set course_raw = states('${W.course}') | string | trim -%}
+{%- set course_raw = ${st(W.course)} | string | trim -%}
 {%- set course = course_raw if course_raw | lower not in ['unknown', 'unavailable', 'none', '-', ''] else '' -%}
 {%- set hidden = ${cfg.hideWasherWhenOff ? "true" : "false"} and s in ['off', 'unavailable'] -%}`;
 }
@@ -305,7 +322,7 @@ function laundryOptions (options) {
 function laundrySections (options) {
 	const cfg = laundryOptions(options);
 	const W = cfg.washer;
-	const washerEntities = [W.power, W.remaining, W.runState, W.course, W.errorBinary, W.errorText, W.eta];
+	const washerEntities = [W.power, W.remaining, W.runState, W.course, W.errorBinary, W.errorText, W.eta].filter(Boolean);
 	const dryerEntities = [cfg.dryer.power];
 	return [
 		{
@@ -320,6 +337,9 @@ function laundrySections (options) {
 			// The washer's own display window: countdown, End or Err.
 			class: "laundry-washer-lcd",
 			triggerEntities: washerEntities,
+			// Re-render every minute so a finish-time countdown keeps moving.
+			// (A refresh re-renders all sections; unchanged ones stay as is.)
+			refreshTimer: 60,
 			displayTemplate: `${laundryWasherJinja(cfg)}
 {%- if not hidden -%}<div class="laundry-lcd-box">
 {%- if s == 'error' -%}<span class="laundry-lcd is-error">Err</span>
@@ -343,7 +363,7 @@ function laundrySections (options) {
 	{%- if eta_txt -%}{%- set bits = bits + ['done ' ~ eta_txt] -%}{%- endif -%}
 	{%- if bits -%}<div class="laundry-meta">{{ bits | join(' · ') }}</div>{%- endif -%}
 {%- elif s == 'unavailable' -%}<div class="laundry-sub">No data</div>
-{%- else -%}<div class="laundry-sub">{{ stage if rs_raw not in ['-', '', 'unknown', 'unavailable'] and stage | lower != 'off' else 'Idle' }}</div>
+{%- else -%}<div class="laundry-sub">{{ stage if rs_raw not in ['-', '', 'unknown', 'unavailable'] and stage | lower not in ['off', 'power off', 'initial'] else 'Idle' }}</div>
 {%- endif -%}
 </div>{%- endif -%}`
 		},
