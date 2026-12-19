@@ -336,7 +336,7 @@ laundry: {
 
 With `laundry` set, the module shows only the washer and dryer: any `sections` in the same entry are ignored, so use a separate entry for other Home Assistant content. Open `laundry/preview.html` from a local web server to see every state with sample data.
 
-If an appliance shows the wrong state, run `node laundry/debug.js` from the module folder. It reads your MagicMirror config and prints each laundry entity's state and unit and each laundry template's result from Home Assistant, without printing your token or host.
+If an appliance shows the wrong state, run `node laundry/debug.js` from the module folder. It reads your MagicMirror config and prints each laundry entity's state and unit and each laundry template's result from Home Assistant, without printing your token or host. Add `--watch` to keep it connected and print each laundry state change as it arrives, with the time since that entity's previous update. The LG SmartThinQ integration polls LG every 300 seconds by default, so washer stages can reach Home Assistant, and the mirror, up to 5 minutes late.
 
 Sections now update in place: a section whose rendered template has not changed is left alone, and a changed one replaces only its own markup. This keeps CSS animations in other sections from restarting on every state change.
 

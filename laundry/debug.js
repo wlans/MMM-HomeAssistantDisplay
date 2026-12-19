@@ -10,6 +10,14 @@
  *   - the result of every laundry section template, exactly as the module
  *     requests it.
  * The token and host are never printed, so the output is safe to share.
+ *
+ *   node laundry/debug.js --watch
+ *
+ * also stays connected and prints every laundry state change as Home
+ * Assistant sends it, with the time since that entity's previous change.
+ * That shows how often the integration really updates (the LG SmartThinQ
+ * integration polls every 300 s by default) and that the mirror's
+ * connection receives the changes straight away. Stop it with Ctrl+C.
  */
 "use strict";
 
@@ -17,7 +25,10 @@ const path = require("node:path");
 const HomeAssistant = require("homeassistant");
 const { laundrySections } = require("./laundry.js");
 
-const configPath = path.resolve(process.argv[2] || path.join(__dirname, "../../../config/config.js"));
+const args = process.argv.slice(2);
+const watch = args.includes("--watch");
+const configArg = args.find((a) => !a.startsWith("--"));
+const configPath = path.resolve(configArg || path.join(__dirname, "../../../config/config.js"));
 
 function short (value, max = 160) {
 	const text = typeof value === "string"
@@ -70,6 +81,38 @@ async function debugEntry (entry, index) {
 
 	const threshold = c.laundry && typeof c.laundry === "object" && "dryerPowerThreshold" in c.laundry ? c.laundry.dryerPowerThreshold : 0;
 	console.log(`\nDryer rule: running when Math.trunc(power) > ${threshold}.`);
+	return entities;
+}
+
+// Print laundry state changes as they arrive over the same websocket API
+// the module uses.
+async function watchEntry (entry, entities) {
+	const HomeAssistantWS = require("homeassistant-ws");
+	const c = entry.config;
+	const ws = await HomeAssistantWS.default({
+		host: c.host || "hassio.local",
+		port: c.port || "8123",
+		token: c.token,
+		ignoreCert: c.ignoreCert === undefined ? true : c.ignoreCert,
+		useTLS: c.useTLS,
+		protocol: c.useTLS ? "wss" : "ws"
+	});
+	const last = {};
+	const clock = (d) => d.toLocaleTimeString([], { hour12: false });
+	console.log(`\nWatching ${entities.length} laundry entities. Ctrl+C to stop.`);
+	ws.on("state_changed", (event) => {
+		const id = event.data.entity_id;
+		if (!entities.includes(id)) {
+			return;
+		}
+		const now = new Date();
+		const st = event.data.new_state;
+		const changed = st && st.last_updated ? new Date(st.last_updated) : now;
+		const since = last[id] ? `${Math.round((changed - last[id]) / 1000)} s after its previous update` : "first update seen";
+		last[id] = changed;
+		const lag = Math.max(0, Math.round((now - changed) / 1000));
+		console.log(`${clock(now)}  ${id} = ${JSON.stringify(st ? st.state : null)}  (${since}; reached the mirror ${lag} s after Home Assistant changed it)`);
+	});
 }
 
 async function main () {
@@ -81,7 +124,10 @@ async function main () {
 		return;
 	}
 	for (const [i, entry] of entries.entries()) {
-		await debugEntry(entry, i);
+		const entities = await debugEntry(entry, i);
+		if (watch) {
+			await watchEntry(entry, entities);
+		}
 	}
 }
 
