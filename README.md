@@ -296,7 +296,7 @@ perimeterWindows.forEach((item, i) => {
 
 #### Animated Laundry Appliances
 
-Set `laundry: true` to show an animated LG top-load washer and GE dryer, drawn as inline SVG with CSS animations for each washer stage (detecting, filling, washing, soaking, rinsing, spinning, draining, paused, finished, error, off) and for the dryer (running / off). By default it reads the washer from Home Assistant's built-in [LG ThinQ integration](https://www.home-assistant.io/integrations/lg_thinq/), which LG updates in near real time, and the dryer from a power sensor. The module builds the sections and loads its own styles, so nothing else is needed.
+Set `laundry: true` to show an animated LG top-load washer and GE dryer, drawn as inline SVG with CSS animations for each washer stage (detecting, filling, washing, soaking, rinsing, spinning, draining, paused, finished, error, off) and for the dryer (running / off). It reads the washer from Home Assistant's LG ThinQ and LG SmartThinQ Sensors integrations (see below) and the dryer from a power sensor. The module builds the sections and loads its own styles, so nothing else is needed.
 
 ```javascript
 {
@@ -312,7 +312,9 @@ Set `laundry: true` to show an animated LG top-load washer and GE dryer, drawn a
 },
 ```
 
-To change the entities or behaviour, pass an object instead of `true`. Every key is optional; leave an entity `""` if your washer has none:
+The washer combines two integrations. Home Assistant's built-in [LG ThinQ integration](https://www.home-assistant.io/integrations/lg_thinq/), which LG updates in near real time, decides the stage and the countdown. [LG SmartThinQ Sensors](https://github.com/ollo69/ha-smartthinq-sensors), which polls LG every 300 seconds since v0.43.0, adds the program name and error message, and takes over the stage and time when LG ThinQ is unavailable. Its power and error sensors only decide the state in that case, so a stale value never overrides a live stage.
+
+To change the entities or behaviour, pass an object instead of `true`. Every key is optional; leave an entity `""` to skip it:
 
 ```javascript
 laundry: {
@@ -320,21 +322,23 @@ laundry: {
     hideDryerWhenOff: false,
     dryerPowerThreshold: 0,   // dryer runs while whole watts > this
     washer: {
-        runState: "sensor.basement_top_load_washer_current_status",    // stage
-        remaining: "sensor.basement_top_load_washer_remaining_time_2", // finish time, "H:MM" or minutes
-        power: "",       // on/off sensor
-        course: "",      // program name
-        errorBinary: "", // on when in error
-        errorText: "",   // error message
-        eta: ""          // separate finish-time sensor
+        // LG ThinQ (live)
+        runState: "sensor.basement_top_load_washer_current_status",
+        remaining: "sensor.basement_top_load_washer_remaining_time_2",   // finish time, "H:MM" or minutes
+        // SmartThinQ (fallback and details)
+        fallbackRunState: "sensor.basement_top_load_washer_run_state",
+        fallbackRemaining: "sensor.basement_top_load_washer_remaining_time",
+        power: "sensor.basement_top_load_washer",
+        course: "sensor.basement_top_load_washer_current_course",
+        errorBinary: "binary_sensor.basement_top_load_washer_error_state",
+        errorText: "sensor.basement_top_load_washer_error_message",
+        eta: ""   // optional separate finish-time sensor
     },
     dryer: {
         power: "sensor.dryer_power_minute_average"
     }
 }
 ```
-
-The [LG SmartThinQ Sensors](https://github.com/ollo69/ha-smartthinq-sensors) integration also works: point `washer` at its run state, remaining time, power, course and error entities. Since v0.43.0 it polls LG every 300 seconds by default, so its washer stages can arrive up to 5 minutes late.
 
 With `laundry` set, the module shows only the washer and dryer: any `sections` in the same entry are ignored, so use a separate entry for other Home Assistant content. Open `laundry/preview.html` from a local web server to see every state with sample data.
 

@@ -21,19 +21,25 @@ const LAUNDRY = {
 	// whole watts, is above this. 0 matches the old `| int <= 0` check.
 	dryerPowerThreshold: 0,
 
-	// Washer entities from Home Assistant's built-in LG ThinQ integration.
-	// Leave any of them "" if your washer has no such entity.
+	// Washer: two integrations combined. Home Assistant's built-in LG ThinQ
+	// integration is updated by LG in near real time, so it decides the
+	// stage and countdown. LG SmartThinQ Sensors (polled every 5 minutes)
+	// adds the program name and error details, and takes over the stage and
+	// time when LG ThinQ is unavailable. Leave any entity "" to skip it.
 	washer: {
-		// Stage: running, rinsing, spinning, soaking, end, power_off, ...
+		// LG ThinQ: stage (running, rinsing, spinning, end, power_off, ...)
 		runState: "sensor.basement_top_load_washer_current_status",
-		// Finish time (timestamp), or remaining time as "H:MM" or minutes.
+		// LG ThinQ: finish time (timestamp); "H:MM" or minutes also work.
 		remaining: "sensor.basement_top_load_washer_remaining_time_2",
-		// Optional: on/off power sensor, program name, error flag/text and a
-		// separate finish-time sensor. LG ThinQ has no reliable ones.
-		power: "",
-		course: "",
-		errorBinary: "",
-		errorText: "",
+		// SmartThinQ: used when the two above are unknown or unavailable.
+		fallbackRunState: "sensor.basement_top_load_washer_run_state",
+		fallbackRemaining: "sensor.basement_top_load_washer_remaining_time",
+		power: "sensor.basement_top_load_washer",
+		// SmartThinQ: details LG ThinQ does not report.
+		course: "sensor.basement_top_load_washer_current_course",
+		errorBinary: "binary_sensor.basement_top_load_washer_error_state",
+		errorText: "sensor.basement_top_load_washer_error_message",
+		// Optional separate finish-time sensor.
 		eta: ""
 	},
 	dryer: {
@@ -242,17 +248,22 @@ function laundryWasherJinja (cfg) {
 	// Entities left "" read as unknown, without asking Home Assistant.
 	const st = (id) => (id ? `states('${id}')` : "'unknown'");
 	return `
-{%- set rs_raw = ${st(W.runState)} | string | trim -%}
+{%- set missing = ['unknown', 'unavailable', 'none', ''] -%}
+{%- set rs_live = ${st(W.runState)} | string | trim -%}
+{%- set live = rs_live | lower not in missing -%}
+{%- set rs_raw = rs_live if live else (${st(W.fallbackRunState)} | string | trim) -%}
 {%- set rs = rs_raw | lower | replace('_', ' ') | regex_replace('^@?(wm )?(state )?', '') | regex_replace(' w$', '') | trim -%}
-{%- set pw = ${st(W.power)} | lower | trim -%}
+{#- The polled power and error sensors can lag by minutes, so they only
+    decide the state when the live stage is unavailable. -#}
+{%- set pw = '' if live else (${st(W.power)} | lower | trim) -%}
 {%- set benign = ['', '-', 'off', 'none', 'no error', 'no_error', 'noerror', 'error_noerror', 'error noerror', 'error_noerror_title', 'ok', 'false', '0', 'unknown', 'unavailable'] -%}
 {%- set et_raw = ${st(W.errorText)} | string | trim -%}
 {%- set et = et_raw | lower -%}
-{%- set has_err = ${W.errorBinary ? `is_state('${W.errorBinary}', 'on')` : "false"} or et not in benign or rs == 'error' -%}
+{%- set has_err = rs == 'error' or (not live and (${W.errorBinary ? `is_state('${W.errorBinary}', 'on')` : "false"} or et not in benign)) -%}
 {%- set err_msg = et_raw if et not in benign and et not in ['on', 'problem', 'true', '1'] else '' -%}
 {%- set off_words = ['', '-', 'none', 'off', 'power off', 'standby', 'initial', 'unknown', 'unavailable'] -%}
 {%- if has_err -%}{%- set s = 'error' -%}
-{%- elif rs in ['unknown', 'unavailable', ''] and pw in ['unknown', 'unavailable'] -%}{%- set s = 'unavailable' -%}
+{%- elif rs in missing and pw in missing -%}{%- set s = 'unavailable' -%}
 {%- elif 'pause' in rs or 'hold' in rs -%}{%- set s = 'paused' -%}
 {%- elif rs in ['end', 'finished', 'complete', 'done'] or 'finish' in rs or 'complete' in rs -%}{%- set s = 'finished' -%}
 {%- elif pw == 'off' or rs in off_words or 'power off' in rs or 'initial' in rs or 'delay' in rs or 'reserve' in rs -%}{%- set s = 'off' -%}
@@ -269,7 +280,8 @@ function laundryWasherJinja (cfg) {
 {%- set stage = (rs_raw if rs_raw[:1] != '@' else rs) | replace('_', ' ') | title -%}
 {%- set label = labels.get(s, stage) -%}
 {%- set active = s in ['detecting', 'filling', 'washing', 'soaking', 'rinsing', 'spinning', 'draining', 'paused', 'other'] -%}
-{%- set rt = ${st(W.remaining)} | string | trim -%}
+{%- set rt_live = ${st(W.remaining)} | string | trim -%}
+{%- set rt = rt_live if rt_live | lower not in missing else (${st(W.fallbackRemaining)} | string | trim) -%}
 {%- set mins = 0 -%}
 {%- set end_dt = none -%}
 {%- if rt is match('^[0-9]{4}-[0-9]{2}-[0-9]{2}') -%}
@@ -286,7 +298,7 @@ function laundryWasherJinja (cfg) {
 		{%- if eta_dt -%}{%- set eta_txt = as_local(eta_dt).strftime('%-I:%M %p') -%}{%- endif -%}
 	{%- elif eta_raw | lower not in ['unknown', 'unavailable', 'none', '-', ''] -%}{%- set eta_txt = eta_raw -%}
 	{%- elif end_dt and mins > 0 -%}{%- set eta_txt = as_local(end_dt).strftime('%-I:%M %p') -%}
-	{%- elif mins > 0 and s != 'paused' -%}{%- set eta_txt = (now() + timedelta(minutes=mins)).strftime('%-I:%M %p') -%}
+	{%- elif mins > 0 and s != 'paused' -%}{%- set eta_txt = as_local(now() + timedelta(minutes=mins)).strftime('%-I:%M %p') -%}
 	{%- endif -%}
 {%- endif -%}
 {%- set course_raw = ${st(W.course)} | string | trim -%}
@@ -322,7 +334,7 @@ function laundryOptions (options) {
 function laundrySections (options) {
 	const cfg = laundryOptions(options);
 	const W = cfg.washer;
-	const washerEntities = [W.power, W.remaining, W.runState, W.course, W.errorBinary, W.errorText, W.eta].filter(Boolean);
+	const washerEntities = [W.runState, W.remaining, W.fallbackRunState, W.fallbackRemaining, W.power, W.course, W.errorBinary, W.errorText, W.eta].filter(Boolean);
 	const dryerEntities = [cfg.dryer.power];
 	return [
 		{
