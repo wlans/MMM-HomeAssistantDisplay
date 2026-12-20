@@ -32,19 +32,26 @@ const PRINTER = {
 const DISHWASHER = {
 	label: "Dishwasher",
 	hideWhenOff: false,
-	// Watts of the dishwasher's circuit. This decides whether it is running:
-	// Home Assistant's Midea integration has no status entity, and its
-	// time_remaining shows a finish time even when nothing is running.
+	// Midea AC LAN (HACS), with these sensors enabled under its Configure.
+	// Home Assistant's built-in Midea integration has no dishwasher status.
+	status: "sensor.kitchen_dishwasher_status",
+	progress: "sensor.kitchen_dishwasher_progress",
+	runState: "sensor.kitchen_dishwasher_run_state",
+	mode: "sensor.kitchen_dishwasher_mode",
+	// Minutes, or a finish timestamp.
+	timeRemaining: "sensor.kitchen_dishwasher_time_remaining_2",
+	delayRemaining: "sensor.kitchen_dishwasher_delayed_start_remaining",
+	errorCode: "sensor.kitchen_dishwasher_error_code",
+	door: "binary_sensor.kitchen_dishwasher_door",
+	rinseAid: "binary_sensor.kitchen_dishwasher_rinse_aid_shortage",
+	// Watts of the dishwasher's circuit: shows when it heats, and decides
+	// whether it is running only while `status` is unavailable. Above
+	// runWatts: running. Up to idleWatts: off. In between (a pause in a cycle,
+	// or the short pump-out an hour after it): no change.
 	power: "sensor.dishwasher_outlets_power_minute_average",
-	// Above runWatts: running. Up to idleWatts: off. In between (a pause in a
-	// cycle, or the short pump-out an hour after it): no change.
 	runWatts: 15,
 	idleWatts: 2,
-	heatWatts: 400,
-	// Midea. timeRemaining is a finish timestamp, shown only while running.
-	timeRemaining: "sensor.kitchen_dishwasher_time_remaining",
-	door: "binary_sensor.kitchen_dishwasher_opening",
-	rinseAid: "binary_sensor.kitchen_dishwasher_rinse_aid"
+	heatWatts: 400
 };
 
 /* ------------------------------------------------------------------ SVG -- */
@@ -302,30 +309,58 @@ ${temp("nz", c.nozzle)}${temp("nzt", c.nozzleTarget)}${temp("bd", c.bed)}${temp(
 	};
 }
 
+// Midea AC LAN states. status: power_off, cancel, delay, running, error,
+// soft_gear. progress: idle, pre_wash, wash, rinse, dry, complete.
 function dishwasherSection (options) {
 	const c = { ...DISHWASHER, ...(typeof options === "object" ? options : {}) };
+	const st = (id) => (id ? `states('${id}')` : "'unknown'");
 	const on = (id) => (id ? `is_state('${id}', 'on')` : "false");
 	return {
 		class: "ha-visual-section ha-dishwasher-section",
 		visual: "dishwasher",
-		triggerEntities: [c.power, c.timeRemaining, c.door, c.rinseAid].filter(Boolean),
+		triggerEntities: ["status", "progress", "runState", "mode", "timeRemaining", "delayRemaining", "errorCode", "door", "rinseAid", "power"].map((k) => c[k]).filter(Boolean),
 		refreshTimer: 60,
 		displayTemplate: `
-{%- set w = states('${c.power}') | float(0) -%}
-{%- set hold = w > ${Number(c.idleWatts)} and w <= ${Number(c.runWatts)} -%}
-{%- set s = 'open' if ${on(c.door)} else ('running' if w > ${Number(c.idleWatts)} else 'off') -%}
-{%- set heat = s == 'running' and w >= ${Number(c.heatWatts)} -%}
-{%- set tl = ${c.timeRemaining ? `states('${c.timeRemaining}')` : "''"} -%}
-{%- set secs = 0 -%}
-{%- if s == 'running' and tl is match('^[0-9]{4}-[0-9]{2}-[0-9]{2}') -%}
-	{%- set end_dt = as_datetime(tl) -%}
-	{%- if end_dt -%}{%- set secs = (end_dt - now()).total_seconds() -%}{%- endif -%}
+{%- set missing = ['unknown', 'unavailable', 'none', ''] -%}
+{%- set rs = ${st(c.status)} | lower -%}
+{%- set stage = ${st(c.progress)} | lower -%}
+{%- set w = ${st(c.power)} | float(0) -%}
+{%- set door = ${on(c.door)} -%}
+{%- set hold = false -%}
+{%- if rs in missing -%}
+	{%- set s = 'open' if door else ('running' if w > ${Number(c.idleWatts)} else 'off') -%}
+	{%- set hold = s == 'running' and w <= ${Number(c.runWatts)} -%}
+{%- elif rs == 'error' or ${st(c.errorCode)} | int(0) > 0 -%}{%- set s = 'error' -%}
+{%- elif rs == 'power_off' -%}{%- set s = 'open' if door else 'off' -%}
+{%- elif stage == 'complete' -%}{%- set s = 'finished' -%}
+{#- It can open its own door to dry, so that is still drying. -#}
+{%- elif rs == 'running' and stage == 'dry' -%}{%- set s = 'drying' -%}
+{%- elif door -%}{%- set s = 'open' -%}
+{%- elif rs == 'running' -%}{%- set s = 'paused' if ${st(c.runState)} | lower == 'pause' else 'running' -%}
+{%- elif rs == 'delay' -%}{%- set s = 'delayed' -%}
+{%- else -%}{%- set s = 'off' -%}
 {%- endif -%}
-{%- set mins = (secs / 60) | round(0, 'ceil') | int -%}
+{%- set heat = s in ['running', 'drying'] and w >= ${Number(c.heatWatts)} -%}
+{%- set tl = ${st(c.delayRemaining)} if s == 'delayed' else (${st(c.timeRemaining)} if s in ['running', 'drying', 'paused'] else '') -%}
+{%- if tl is match('^[0-9]{4}-[0-9]{2}-[0-9]{2}') -%}
+	{%- set end_dt = as_datetime(tl) -%}
+	{%- set mins = ((end_dt - now()).total_seconds() / 60) | round(0, 'ceil') | int if end_dt else 0 -%}
+{%- else -%}{%- set mins = tl | float(0) | round(0, 'ceil') | int -%}
+{%- endif -%}
+{%- set left = ((mins // 60) ~ 'h ' if mins >= 60 else '') ~ (mins % 60) ~ 'm' -%}
+{%- set at = as_local(now() + timedelta(minutes=mins)).strftime('%-I:%M %p') -%}
+{%- set mode = ${st(c.mode)} | lower -%}
+{%- set mode = '' if mode in missing + ['neutral_gear', '0'] else mode | replace('_wash', '') | replace('_', ' ') | capitalize -%}
 {%- if not (${c.hideWhenOff ? "true" : "false"} and s == 'off') -%}
-{{ s }}{{ ' heating' if heat else '' }}{{ ' hold' if hold and s == 'running' else '' }}|0|{{ '%d:%02d' % (mins // 60, mins % 60) if mins > 0 else '' }}|<div class="ha-visual-label">${c.label}</div><div class="ha-visual-value">{{ {'open': 'Door open', 'running': 'Running'}.get(s, 'Off') }}</div>
-{%- if mins > 0 -%}<div class="ha-visual-sub">{{ (mins // 60) ~ 'h ' if mins >= 60 else '' }}{{ mins % 60 }}m remaining</div>{%- endif -%}
-{%- if s == 'running' -%}<div class="ha-visual-note">{% if mins > 0 %}<span class="ha-visual-phase">{% endif %}{{ 'Heating' if heat else 'Washing' }}{% if mins > 0 %} · </span>done {{ as_local(end_dt).strftime('%-I:%M %p') }}{% endif %}</div>{%- endif -%}
+{{ s }}{{ ' heating' if heat else '' }}{{ ' open' if door and s != 'open' else '' }}{{ ' hold' if hold else '' }}|0|{{ 'Err' if s == 'error' else ('End' if s == 'finished' else ('%d:%02d' % (mins // 60, mins % 60) if mins > 0 else '')) }}|<div class="ha-visual-label">${c.label}</div>
+{%- if s == 'running' and rs not in missing -%}{%- set title = {'pre_wash': 'Pre-wash', 'wash': 'Washing', 'rinse': 'Rinsing'}.get(stage, 'Running') -%}
+{%- else -%}{%- set title = {'open': 'Door open', 'delayed': 'Delayed'}.get(s, s | capitalize) -%}{%- endif -%}
+<div class="ha-visual-value">{{ title }}</div>
+{%- if s in ['running', 'drying', 'paused'] and mode and rs not in missing -%}<div class="ha-visual-note">{{ mode | e }}</div>{%- endif -%}
+{%- if mins > 0 and s == 'delayed' -%}<div class="ha-visual-sub">Starts {{ at }}</div>
+{%- elif mins > 0 -%}<div class="ha-visual-sub">{{ left }} remaining</div>{%- if s != 'paused' -%}<div class="ha-visual-note">Done {{ at }}</div>{%- endif -%}
+{%- elif s == 'finished' -%}<div class="ha-visual-sub">Dishes ready</div>
+{%- elif s == 'error' -%}<div class="ha-visual-sub">Check dishwasher</div>{%- endif -%}
 {%- if ${on(c.rinseAid)} -%}<div class="ha-visual-note">Rinse aid low</div>{%- endif -%}
 {%- endif -%}`
 	};

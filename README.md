@@ -348,7 +348,7 @@ Sections now update in place: a section whose rendered template has not changed 
 
 #### Animated Make-Up Air, 3D Printer and Dishwasher
 
-Set `makeupAir: true`, `printer: true` and/or `dishwasher: true` to show an animated make-up air vent (open or closed) and an OctoPrint 3D printer (over MQTT, with the HomeAssistant Discovery plugin) whose part grows with the print progress. The nozzle and bed glow when hot, and the printer's screen shows their temperatures (nozzle, then bed) in °C. The dishwasher shows whether it is running, heating or open, the time left, and low rinse aid.
+Set `makeupAir: true`, `printer: true` and/or `dishwasher: true` to show an animated make-up air vent (open or closed) and an OctoPrint 3D printer (over MQTT, with the HomeAssistant Discovery plugin) whose part grows with the print progress. The nozzle and bed glow when hot, and the printer's screen shows their temperatures (nozzle, then bed) in °C. The dishwasher shows its stage (pre-wash, washing, rinsing, drying, finished), program, time left, door, and low rinse aid.
 
 Use them in their own entry, or add them to the `laundry` entry, where the dishwasher stands beside the washer and dryer with its text underneath. As with `laundry`, any `sections` in the same entry are ignored.
 
@@ -391,18 +391,25 @@ printer: {
 dishwasher: {
     label: "Dishwasher",
     hideWhenOff: false,
+    // Midea AC LAN
+    status: "sensor.kitchen_dishwasher_status",
+    progress: "sensor.kitchen_dishwasher_progress",
+    runState: "sensor.kitchen_dishwasher_run_state",
+    mode: "sensor.kitchen_dishwasher_mode",
+    timeRemaining: "sensor.kitchen_dishwasher_time_remaining_2",   // minutes or finish timestamp
+    delayRemaining: "sensor.kitchen_dishwasher_delayed_start_remaining",
+    errorCode: "sensor.kitchen_dishwasher_error_code",
+    door: "binary_sensor.kitchen_dishwasher_door",
+    rinseAid: "binary_sensor.kitchen_dishwasher_rinse_aid_shortage",
+    // Circuit power: heating, and running or off while status is unavailable
     power: "sensor.dishwasher_outlets_power_minute_average",
     runWatts: 15,      // running above this
     idleWatts: 2,      // off at or below this; in between, no change
-    heatWatts: 400,    // shown as heating from this
-    // Midea
-    timeRemaining: "sensor.kitchen_dishwasher_time_remaining",   // finish timestamp
-    door: "binary_sensor.kitchen_dishwasher_opening",
-    rinseAid: "binary_sensor.kitchen_dishwasher_rinse_aid"
+    heatWatts: 400     // shown as heating from this
 }
 ```
 
-The dishwasher needs a power sensor, because Home Assistant's Midea integration has no running status for dishwashers and reports a finish time even when idle. If other outlets share the circuit, anything on them drawing more than `runWatts` also shows as running.
+The dishwasher uses [Midea AC LAN](https://github.com/wuwentao/midea_ac_lan) from HACS, because Home Assistant's built-in Midea integration has no dishwasher status. Its sensors are off by default: turn them on under the integration's **Configure**. Without it, set `status: ""` to go by the power sensor alone.
 
 ### License
 The MIT License (MIT)

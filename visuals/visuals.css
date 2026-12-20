@@ -29,9 +29,6 @@
 .laundry .ha-visual-dishwasher .ha-visual-info { grid-area: 2 / var(--dw-col); width: var(--laundry-w); min-width: 0; text-align: center; line-height: 1.25; }
 .laundry .ha-visual-dishwasher .ha-visual-label { display: none; }
 .laundry .ha-visual-dishwasher .ha-visual-value { font-size: 20px; }
-/* Too narrow for "Heating · done 5:20 PM": just "Done 5:20 PM". */
-.laundry .ha-visual-dishwasher .ha-visual-phase { display: none; }
-.laundry .ha-visual-dishwasher .ha-visual-note::first-letter { text-transform: uppercase; }
 .laundry .ha-visual-dishwasher .ha-visual-sub,
 .laundry .ha-visual-dishwasher .ha-visual-note { font-size: 14px; white-space: normal; }
 
@@ -159,11 +156,13 @@
 	100% { opacity: 0; transform: translateY(-30px) scale(1.4); }
 }
 
-.ha-visual-dishwasher.is-running .dw-led { fill: #9fd8ff; }
-.ha-visual-dishwasher.is-running .dw-light,
-.ha-visual-dishwasher.is-open .dw-light { opacity: 1; }
-.ha-visual-dishwasher.is-running .dw-dishes,
-.ha-visual-dishwasher.is-open .dw-dishes { opacity: 1; }
+.ha-visual-dishwasher:is(.is-running, .is-drying, .is-delayed) .dw-led { fill: #9fd8ff; }
+.ha-visual-dishwasher.is-finished .dw-led { fill: #6fdc8c; }
+.ha-visual-dishwasher.is-paused .dw-led { fill: #f2c46d; animation: pr-pulse 1.8s ease-in-out infinite; }
+.ha-visual-dishwasher.is-error .dw-led { fill: #f07070; animation: pr-pulse 1.8s ease-in-out infinite; }
+.ha-visual-dishwasher.is-error .dw-lcd { fill: #f07070; }
+.ha-visual-dishwasher:is(.is-running, .is-drying, .is-paused, .is-finished, .is-open) .dw-light,
+.ha-visual-dishwasher:is(.is-running, .is-drying, .is-paused, .is-finished, .is-open) .dw-dishes { opacity: 1; }
 .ha-visual-dishwasher.is-running .dw-water { opacity: 0.75; }
 .ha-visual-dishwasher.is-running .dw-arm { animation: dw-arm 1.3s ease-in-out infinite alternate; }
 .ha-visual-dishwasher.is-running .dw-jet { animation: dw-jet 0.5s linear infinite; }
@@ -172,9 +171,9 @@
 .ha-visual-dishwasher.is-running g:nth-of-type(3n) > .dw-drop { animation-delay: -2.2s; }
 .ha-visual-dishwasher.is-heating .dw-led { fill: #ff9a5c; }
 .ha-visual-dishwasher.is-heating .dw-heat { opacity: 1; }
-.ha-visual-dishwasher.is-heating .dw-steam { animation: dw-steam 4.5s linear infinite; }
-.ha-visual-dishwasher.is-heating g:nth-of-type(2n) > .dw-steam { animation-delay: -1.5s; }
-.ha-visual-dishwasher.is-heating g:nth-of-type(3n) > .dw-steam { animation-delay: -3s; }
+.ha-visual-dishwasher:is(.is-heating, .is-drying) .dw-steam { animation: dw-steam 4.5s linear infinite; }
+.ha-visual-dishwasher:is(.is-heating, .is-drying) g:nth-of-type(2n) > .dw-steam { animation-delay: -1.5s; }
+.ha-visual-dishwasher:is(.is-heating, .is-drying) g:nth-of-type(3n) > .dw-steam { animation-delay: -3s; }
 .ha-visual-dishwasher.is-open .dw-open { display: inline; }
 .ha-visual-dishwasher.is-open .dw-shut { display: none; }
 
