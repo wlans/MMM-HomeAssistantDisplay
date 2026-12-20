@@ -38,6 +38,9 @@ const DISHWASHER = {
 	progress: "sensor.kitchen_dishwasher_progress",
 	runState: "sensor.kitchen_dishwasher_run_state",
 	mode: "sensor.kitchen_dishwasher_mode",
+	// Program names as printed on the dishwasher. Others are tidied up from
+	// the integration's own name: "eco_wash" shows as "Eco".
+	modeNames: { strong_wash: "Heavy" },
 	// Minutes, or a finish timestamp.
 	timeRemaining: "sensor.kitchen_dishwasher_time_remaining_2",
 	delayRemaining: "sensor.kitchen_dishwasher_delayed_start_remaining",
@@ -350,7 +353,8 @@ function dishwasherSection (options) {
 {%- set left = ((mins // 60) ~ 'h ' if mins >= 60 else '') ~ (mins % 60) ~ 'm' -%}
 {%- set at = as_local(now() + timedelta(minutes=mins)).strftime('%-I:%M %p') -%}
 {%- set mode = ${st(c.mode)} | lower -%}
-{%- set mode = '' if mode in missing + ['neutral_gear', '0'] else mode | replace('_wash', '') | replace('_', ' ') | capitalize -%}
+{%- set names = ${JSON.stringify(c.modeNames || {})} -%}
+{%- set mode = '' if mode in missing + ['neutral_gear', '0'] else names[mode] if mode in names else mode | replace('_wash', '') | replace('_', ' ') | capitalize -%}
 {%- if not (${c.hideWhenOff ? "true" : "false"} and s == 'off') -%}
 {{ s }}{{ ' heating' if heat else '' }}{{ ' open' if door and s != 'open' else '' }}{{ ' hold' if hold else '' }}|0|{{ 'Err' if s == 'error' else ('End' if s == 'finished' else ('%d:%02d' % (mins // 60, mins % 60) if mins > 0 else '')) }}|<div class="ha-visual-label">${c.label}</div>
 {%- if s == 'running' and rs not in missing -%}{%- set title = {'pre_wash': 'Pre-wash', 'wash': 'Washing', 'rinse': 'Rinsing'}.get(stage, 'Running') -%}

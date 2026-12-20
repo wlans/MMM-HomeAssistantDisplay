@@ -398,6 +398,7 @@ dishwasher: {
     progress: "sensor.kitchen_dishwasher_progress",
     runState: "sensor.kitchen_dishwasher_run_state",
     mode: "sensor.kitchen_dishwasher_mode",
+    modeNames: { strong_wash: "Heavy" },   // program names as on your machine
     timeRemaining: "sensor.kitchen_dishwasher_time_remaining_2",   // minutes or finish timestamp
     delayRemaining: "sensor.kitchen_dishwasher_delayed_start_remaining",
     errorCode: "sensor.kitchen_dishwasher_error_code",

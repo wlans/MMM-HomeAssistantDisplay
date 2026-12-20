@@ -297,15 +297,23 @@ function laundryWasherJinja (cfg) {
     a completion event since the stage last changed, or 10 minutes past the
     finish time. -#}
 {%- set overdue = false -%}
+{%- set done_raw = ${st(W.notification)} if ${W.notification ? `state_attr('${W.notification}', 'event_type') == 'washing_is_complete'` : "false"} else '' -%}
+{%- set done_dt = as_datetime(done_raw) if done_raw is match('^[0-9]{4}-[0-9]{2}-[0-9]{2}') else none -%}
+{#- When it finished, for the text: also shown after the washer turns off. -#}
+{%- set ended = done_dt if done_dt and (now() - done_dt).total_seconds() < 43200 else none -%}
 {%- if live and active and s != 'paused' -%}
 	{%- set since = ${W.runState ? `states['${W.runState}'].last_changed` : "now()"} -%}
-	{%- set done_raw = ${st(W.notification)} if ${W.notification ? `state_attr('${W.notification}', 'event_type') == 'washing_is_complete'` : "false"} else '' -%}
-	{%- set done_dt = as_datetime(done_raw) if done_raw is match('^[0-9]{4}-[0-9]{2}-[0-9]{2}') else none -%}
 	{%- set over = (now() - end_dt).total_seconds() if end_dt else -1 -%}
 	{%- if (done_dt and done_dt >= since) or (over > 600 and (now() - since).total_seconds() > 600) -%}
 		{%- set s = 'finished' -%}{%- set active = false -%}{%- set label = labels[s] -%}
+		{%- if not (done_dt and done_dt >= since) -%}{%- set ended = end_dt -%}{%- endif -%}
 	{%- else -%}{%- set overdue = over >= 0 -%}
 	{%- endif -%}
+{%- endif -%}
+{%- set ended_txt = '' -%}
+{%- if ended -%}
+	{%- set ago = ((now() - ended).total_seconds() / 60) | int -%}
+	{%- set ended_txt = as_local(ended).strftime('%-I:%M %p') ~ ' · ' ~ ('just now' if ago < 1 else ((ago ~ ' min') if ago < 60 else ((ago // 60) ~ ' h')) ~ ' ago') -%}
 {%- endif -%}
 {%- set eta_raw = ${st(W.eta)} | string | trim -%}
 {%- set eta_txt = '' -%}
@@ -382,9 +390,10 @@ function laundrySections (options) {
 			triggerEntities: washerEntities,
 			displayTemplate: `${laundryWasherJinja(cfg)}
 {%- if not hidden -%}<div class="laundry-info">
-<div class="laundry-title">{{ label }}</div>
+<div class="laundry-title{{ ' is-dim' if s in ['off', 'unavailable'] else '' }}">{{ 'Laundry ready' if s == 'finished' else label }}</div>
 {%- if s == 'error' -%}<div class="laundry-sub is-error">{{ err_msg or 'Check washer' }}</div>
-{%- elif s == 'finished' -%}<div class="laundry-sub">{{ course ~ ' · ' if course else '' }}Laundry ready</div>
+{%- elif s == 'finished' -%}<div class="laundry-sub">{{ course or 'Finished' }}</div>
+	{%- if ended_txt -%}<div class="laundry-meta">{{ ended_txt }}</div>{%- endif -%}
 {%- elif active -%}
 	<div class="laundry-sub">{{ course }}{{ ' · ' ~ stage if s == 'other' and course else '' }}</div>
 	{%- set bits = [] -%}
@@ -393,6 +402,7 @@ function laundrySections (options) {
 	{%- if eta_txt -%}{%- set bits = bits + ['done ' ~ eta_txt] -%}{%- endif -%}
 	{%- if bits -%}<div class="laundry-meta">{{ bits | join(' · ') }}</div>{%- endif -%}
 {%- elif s == 'unavailable' -%}<div class="laundry-sub">No data</div>
+{%- elif s == 'off' and ended_txt -%}<div class="laundry-sub">Finished {{ ended_txt.split(' · ')[0] }}</div><div class="laundry-sub">{{ ended_txt.split(' · ')[1] }}</div>
 {%- else -%}<div class="laundry-sub">{{ stage if rs_raw not in ['-', '', 'unknown', 'unavailable'] and stage | lower not in ['off', 'power off', 'initial'] else 'Idle' }}</div>
 {%- endif -%}
 </div>{%- endif -%}`
