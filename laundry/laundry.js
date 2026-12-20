@@ -340,10 +340,11 @@ function laundryDryerJinja (cfg) {
 {%- else -%}{%- set s = 'off' -%}
 {%- endif -%}
 {%- set hidden = ${cfg.hideDryerWhenOff ? "true" : "false"} and s != 'running' -%}
-{#- run_start and run_end come from the module (see \`run\` below), and are
+{#- run_start, run_end and run_left come from the module (see \`run\` below), and are
     missing if Home Assistant has no history for the sensor. -#}
 {%- set began = run_start if run_start is defined else none -%}
 {%- set ended = run_end if run_end is defined else none -%}
+{%- set left = run_left if run_left is defined else none -%}
 {%- if ended and (now() - ended).total_seconds() >= 43200 -%}{%- set ended = none -%}{%- endif -%}`;
 }
 
@@ -419,8 +420,8 @@ function laundrySections (options) {
 			displayTemplate: `${laundryDryerJinja(cfg)}{{ '' if hidden else s }}`
 		},
 		{
-			// No countdown or percentage: the dryer only reports power. The
-			// module works out when it started and stopped from that.
+			// The dryer only reports power. The module works out when it started
+			// and stopped from that, and estimates the time left from past loads.
 			run: { entity: cfg.dryer.power, threshold: Number(cfg.dryerPowerThreshold) || 0 },
 			class: "laundry-dryer-info",
 			triggerEntities: dryerEntities,
@@ -429,7 +430,13 @@ function laundrySections (options) {
 {%- if s == 'running' -%}<div class="laundry-title">Drying</div>
 	{%- if began and not ended -%}
 	{%- set ran = ((now() - began).total_seconds() / 60) | int -%}
-<div class="laundry-sub">{{ (ran // 60 ~ ' h ' if ran >= 60 else '') ~ (ran % 60) }} min so far</div><div class="laundry-meta">started {{ as_local(began).strftime('%-I:%M %p') }}</div>
+	{%- if left -%}
+	{#- An estimate, so to the nearest 5 minutes. -#}
+	{%- set about = (left / 5) | round(0) | int * 5 -%}
+<div class="laundry-meta">{{ 'about ' ~ (about // 60 ~ ' h ' if about >= 60 else '') ~ (about % 60 ~ ' min ' if about % 60 else '') ~ 'left' if about else 'almost done' }}</div>
+	{%- endif -%}
+<div class="laundry-sub">{{ (ran // 60 ~ ' h ' if ran >= 60 else '') ~ (ran % 60) }} min so far</div>
+	{%- if not left -%}<div class="laundry-meta">started {{ as_local(began).strftime('%-I:%M %p') }}</div>{%- endif -%}
 	{%- else -%}<div class="laundry-sub">Running</div>{%- endif -%}
 {%- elif s == 'off' and ended -%}
 	{%- set ago = ((now() - ended).total_seconds() / 60) | int -%}

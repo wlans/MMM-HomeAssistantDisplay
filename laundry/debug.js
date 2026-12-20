@@ -24,7 +24,7 @@
 const path = require("node:path");
 const HomeAssistant = require("homeassistant");
 const { laundrySections } = require("./laundry.js");
-const { RunTracker } = require("../helpers/RunTracker.js");
+const { RunTracker, typicalError, MAX_ERROR } = require("../helpers/RunTracker.js");
 const { haVisualSections } = require("../visuals/visuals.js");
 
 const args = process.argv.slice(2);
@@ -37,6 +37,21 @@ function short (value, max = 160) {
 		? value.replace(/<svg[\s\S]*?<\/svg>/g, "<svg…>").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()
 		: JSON.stringify(value);
 	return text.length > max ? `${text.slice(0, max)}…` : text;
+}
+
+// The loads the time-left estimate is based on, and how well it does on them.
+async function printLoads (tracker) {
+	const runs = await tracker.runs();
+	const past = tracker.past(runs);
+	console.log(`\nPast loads (${tracker.entity}, last 10 days): ${past.length}`);
+	for (const p of past) {
+		const average = Math.round(p.power.reduce((sum, w) => sum + w, 0) / p.power.length);
+		console.log(`  ${new Date(p.start).toLocaleString()}: ${p.minutes} min, average ${average} W, highest ${Math.round(Math.max(...p.power))} W`);
+	}
+	for (const minute of [10, 30, 50]) {
+		const error = typicalError(minute, past);
+		console.log(`  Estimate after ${minute} min: ${error === null ? "too few loads" : `usually within ${Math.round(error)} min${error > MAX_ERROR ? " (not shown: too far off)" : ""}`}`);
+	}
 }
 
 async function debugEntry (entry, index) {
@@ -70,13 +85,16 @@ async function debugEntry (entry, index) {
 		}
 	}
 
+	let tracker = null;
 	console.log("\nSection templates (type: result):");
 	for (const s of sections) {
 		try {
 			let run = "";
 			if (s.run) {
-				run = await new RunTracker(hass, s.run.entity, s.run.threshold).jinja().catch((err) => {
+				tracker = new RunTracker(hass, s.run.entity, s.run.threshold);
+				run = await tracker.jinja().catch((err) => {
 					console.log(`  ${s.class}: NO RUN TIMES: ${err.message}`);
+					tracker = null;
 					return "";
 				});
 			}
@@ -86,6 +104,10 @@ async function debugEntry (entry, index) {
 		} catch (err) {
 			console.log(`  ${s.class}: REQUEST FAILED: ${err.message}`);
 		}
+	}
+
+	if (tracker) {
+		await printLoads(tracker);
 	}
 
 	const threshold = c.laundry && typeof c.laundry === "object" && "dryerPowerThreshold" in c.laundry ? c.laundry.dryerPowerThreshold : 0;
