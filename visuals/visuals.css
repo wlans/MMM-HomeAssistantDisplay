@@ -140,6 +140,7 @@
 .dw-light, .dw-water, .dw-heat { opacity: 0; transition: opacity 1.5s; }
 .dw-steam, .dw-drop { opacity: 0; }
 .dw-jet { stroke-dasharray: 5 8; }
+.dw-done { opacity: 0; transform: scale(0.6); transition: opacity 0.6s ease-out, transform 0.6s ease-out; }
 .dw-open { display: none; }
 .dw-ajar { opacity: 0; }
 .dw-gap { opacity: 0; }
@@ -189,6 +190,9 @@
 .ha-visual-dishwasher:is(.is-heating, .is-drying) g:nth-of-type(3n) > .dw-steam { animation-delay: -3s; }
 .ha-visual-dishwasher.is-open .dw-open { display: inline; }
 .ha-visual-dishwasher.is-open .dw-shut { display: none; }
+/* Dishes ready: the washer's green check. */
+.ha-visual-dishwasher.is-finished .dw-done,
+.ha-visual-dishwasher.is-auto:not(.is-drying) .dw-done { opacity: 1; transform: none; }
 /* It opened itself, so only ajar, letting the steam out while it dries. */
 .ha-visual-dishwasher.is-auto .ha-visual-art svg { overflow: visible; }
 .ha-visual-dishwasher.is-auto .dw-open { display: none; }

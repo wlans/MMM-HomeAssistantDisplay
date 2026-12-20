@@ -178,6 +178,7 @@ function dishwasherSvg () {
 <g class="dw-shut"><path d="M32 46 H56 L38 132 H32 Z" fill="#fff" opacity=".05"/><rect x="30" y="33" width="90" height="4.6" rx="2.3" fill="#eceef0" stroke="#74787c" stroke-width=".7"/></g>
 <g class="dw-open"><path d="M25 136 H125 L136 152 H14 Z" fill="url(#dw-steel)" stroke="#55595d" stroke-width="1"/><path d="M34 139 H116 L122 148 H28 Z" fill="#3a4046"/><rect x="14" y="152" width="122" height="4.5" rx="1.5" fill="#dcdee1"/></g>
 <g class="dw-ajar"><rect class="dw-gap" x="26" y="41" width="98" height="14" fill="#d9f0ff"/><g class="dw-door"><path d="M19 54 H131 L125 137 H25 Z" fill="#dff1fb" fill-opacity=".1" stroke="#44484d" stroke-width="3" stroke-linejoin="round"/><path d="M28 59 H54 L40 132 H31 Z" fill="#fff" opacity=".07"/><rect x="17" y="50.5" width="116" height="5.5" rx="2.5" fill="#eceef0" stroke="#74787c" stroke-width=".7"/></g>${escape}</g>
+<g transform="translate(75 89) scale(1.12)"><g class="dw-done"><circle r="17" fill="#173326" fill-opacity=".92" stroke="#6fdc8c" stroke-opacity=".35"/><path d="M-8 0 L-2.5 6 L9 -6.5" fill="none" stroke="#6fdc8c" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
 </svg>`;
 }
 
