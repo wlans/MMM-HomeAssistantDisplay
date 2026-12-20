@@ -144,6 +144,9 @@ function dishwasherSvg () {
 	const arm = (y) => `<g transform="translate(75 ${y})"><g class="dw-arm"><rect x="-35" y="-1.8" width="70" height="3.6" rx="1.8" fill="#c9cdd1"/></g><rect x="-4" y="-2.6" width="8" height="6" rx="1.5" fill="#83888d"/></g>`;
 	const drops = [[40, 48], [58, 62], [79, 46], [96, 66], [111, 52]].map(([x, y]) => `<g transform="translate(${x} ${y})"><path class="dw-drop" d="M0 -3 C1.8 0 1.8 2.4 0 2.6 C-1.8 2.4 -1.8 0 0 -3 Z" fill="#cfeaff"/></g>`).join("");
 	const steam = [48, 75, 102].map((x) => `<g transform="translate(${x} 80)"><circle class="dw-steam" r="15" fill="url(#dw-puff)"/></g>`).join("");
+	// Steam curls leaving the gap: a soft wide stroke with a brighter core.
+	const curl = "M0 2 C-8 -7 8 -15 0 -24 S-8 -41 0 -50";
+	const escape = [[36, 1], [55, 1.15], [75, .95], [95, 1.2], [114, 1]].map(([x, k]) => `<g transform="translate(${x} 47) scale(1 ${k})"><g class="dw-escape" fill="none" stroke="#f4f9fc" stroke-linecap="round"><path d="${curl}" stroke-width="7" opacity=".22"/><path d="${curl}" stroke-width="2.6" opacity=".7"/></g></g>`).join("");
 	return `<svg viewBox="8 6 134 152" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <defs>
 	<linearGradient id="dw-steel" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#777b80"/><stop offset=".35" stop-color="#c6c9cd"/><stop offset="1" stop-color="#7d8186"/></linearGradient>
@@ -174,6 +177,7 @@ function dishwasherSvg () {
 <rect x="25" y="42" width="100" height="94" rx="4" fill="none" stroke="#4a4e53" stroke-width="2.5"/>
 <g class="dw-shut"><path d="M32 46 H56 L38 132 H32 Z" fill="#fff" opacity=".05"/><rect x="30" y="33" width="90" height="4.6" rx="2.3" fill="#eceef0" stroke="#74787c" stroke-width=".7"/></g>
 <g class="dw-open"><path d="M25 136 H125 L136 152 H14 Z" fill="url(#dw-steel)" stroke="#55595d" stroke-width="1"/><path d="M34 139 H116 L122 148 H28 Z" fill="#3a4046"/><rect x="14" y="152" width="122" height="4.5" rx="1.5" fill="#dcdee1"/></g>
+<g class="dw-ajar"><rect class="dw-gap" x="26" y="41" width="98" height="14" fill="#d9f0ff"/><g class="dw-door"><path d="M19 54 H131 L125 137 H25 Z" fill="#dff1fb" fill-opacity=".1" stroke="#44484d" stroke-width="3" stroke-linejoin="round"/><path d="M28 59 H54 L40 132 H31 Z" fill="#fff" opacity=".07"/><rect x="17" y="50.5" width="116" height="5.5" rx="2.5" fill="#eceef0" stroke="#74787c" stroke-width=".7"/></g>${escape}</g>
 </svg>`;
 }
 
@@ -360,7 +364,8 @@ function dishwasherSection (options) {
 {%- if s == 'running' and rs not in missing -%}{%- set title = {'pre_wash': 'Pre-wash', 'wash': 'Washing', 'rinse': 'Rinsing'}.get(stage, 'Running') -%}
 {%- else -%}{%- set title = {'open': 'Door open', 'delayed': 'Delayed'}.get(s, s | capitalize) -%}{%- endif -%}
 <div class="ha-visual-value">{{ title }}</div>
-{%- if s in ['running', 'drying', 'paused'] and mode and rs not in missing -%}<div class="ha-visual-note">{{ mode | e }}</div>{%- endif -%}
+{%- if s == 'drying' and door -%}<div class="ha-visual-note">Door opened to dry</div>
+{%- elif s in ['running', 'drying', 'paused'] and mode and rs not in missing -%}<div class="ha-visual-note">{{ mode | e }}</div>{%- endif -%}
 {%- if mins > 0 and s == 'delayed' -%}<div class="ha-visual-sub">Starts {{ at }}</div>
 {%- elif mins > 0 -%}<div class="ha-visual-sub">{{ left }} remaining</div>{%- if s != 'paused' -%}<div class="ha-visual-note">Done {{ at }}</div>{%- endif -%}
 {%- elif s == 'finished' -%}<div class="ha-visual-sub">Dishes ready</div>
