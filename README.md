@@ -348,7 +348,7 @@ Sections now update in place: a section whose rendered template has not changed 
 
 #### Animated Make-Up Air and 3D Printer
 
-Set `makeupAir: true` and/or `printer: true` to show an animated make-up air vent (open or closed) and an OctoPrint 3D printer whose part grows with the print progress. The nozzle and bed glow when hot, and the printer's screen shows their temperatures (nozzle, then bed) in °C. Use them in their own entry, or add them to the `laundry` entry. As with `laundry`, any `sections` in the same entry are ignored.
+Set `makeupAir: true` and/or `printer: true` to show an animated make-up air vent (open or closed) and an OctoPrint 3D printer (over MQTT, with the HomeAssistant Discovery plugin) whose part grows with the print progress. The nozzle and bed glow when hot, and the printer's screen shows their temperatures (nozzle, then bed) in °C. Use them in their own entry, or add them to the `laundry` entry. As with `laundry`, any `sections` in the same entry are ignored.
 
 ```javascript
 {
@@ -375,8 +375,6 @@ makeupAir: {
 printer: {
     label: "3D printer",
     hideWhenOff: false,
-    printing: "binary_sensor.octoprint_printing",   // "on" always counts as printing
-    error: "binary_sensor.octoprint_printing_error",
     // OctoPrint over MQTT
     status: "sensor.octoprint_print_status",
     progress: "sensor.octoprint_print_progress",
@@ -385,16 +383,7 @@ printer: {
     nozzle: "sensor.octoprint_tool_0_temperature",
     nozzleTarget: "sensor.octoprint_tool_0_target",
     bed: "sensor.octoprint_bed_temperature",
-    bedTarget: "sensor.octoprint_bed_target",
-    // OctoPrint integration, each used while its MQTT sensor is unavailable
-    fallbackStatus: "sensor.octoprint_current_state",
-    fallbackProgress: "sensor.octoprint_job_percentage",
-    fallbackTimeLeft: "sensor.octoprint_estimated_finish_time",
-    fallbackFile: "sensor.octoprint_current_file",
-    fallbackNozzle: "sensor.octoprint_actual_tool0_temp",
-    fallbackNozzleTarget: "sensor.octoprint_target_tool0_temp",
-    fallbackBed: "sensor.octoprint_actual_bed_temp",
-    fallbackBedTarget: "sensor.octoprint_target_bed_temp"
+    bedTarget: "sensor.octoprint_bed_target"
 }
 ```
 

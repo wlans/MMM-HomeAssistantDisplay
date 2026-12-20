@@ -17,7 +17,8 @@ const MAKEUP_AIR = {
 const PRINTER = {
 	label: "3D printer",
 	hideWhenOff: false,
-	// OctoPrint over MQTT
+	// OctoPrint over MQTT (HomeAssistant Discovery plugin).
+	// timeLeft takes a duration or a finish timestamp.
 	status: "sensor.octoprint_print_status",
 	progress: "sensor.octoprint_print_progress",
 	timeLeft: "sensor.octoprint_print_time_left",
@@ -25,20 +26,7 @@ const PRINTER = {
 	nozzle: "sensor.octoprint_tool_0_temperature",
 	nozzleTarget: "sensor.octoprint_tool_0_target",
 	bed: "sensor.octoprint_bed_temperature",
-	bedTarget: "sensor.octoprint_bed_target",
-	// OctoPrint integration: "on" always counts as printing / as an error.
-	printing: "binary_sensor.octoprint_printing",
-	error: "binary_sensor.octoprint_printing_error",
-	// OctoPrint integration, each used while its MQTT sensor is unavailable.
-	// timeLeft and fallbackTimeLeft take a duration or a finish timestamp.
-	fallbackStatus: "sensor.octoprint_current_state",
-	fallbackProgress: "sensor.octoprint_job_percentage",
-	fallbackTimeLeft: "sensor.octoprint_estimated_finish_time",
-	fallbackFile: "sensor.octoprint_current_file",
-	fallbackNozzle: "sensor.octoprint_actual_tool0_temp",
-	fallbackNozzleTarget: "sensor.octoprint_target_tool0_temp",
-	fallbackBed: "sensor.octoprint_actual_bed_temp",
-	fallbackBedTarget: "sensor.octoprint_target_bed_temp"
+	bedTarget: "sensor.octoprint_bed_target"
 };
 
 /* ------------------------------------------------------------------ SVG -- */
@@ -190,13 +178,10 @@ function printerSection (options) {
 	const c = { ...PRINTER, ...(typeof options === "object" ? options : {}) };
 	const st = (id) => (id ? `states('${id}')` : "'unknown'");
 	const unit = (id) => (id ? `state_attr('${id}', 'unit_of_measurement')` : "none");
-	// Sets `<name>`: the temperature in °C (-1 when unknown), from the main
-	// entity or its fallback. The two integrations can use different units.
-	const temp = (name, id, fallback) => `
-{%- set ${name} = -1 -%}
-{%- if ${st(id)} | lower not in missing -%}{%- set ${name} = ${st(id)} | float(-1) -%}{%- set u = ${unit(id)} -%}
-{%- else -%}{%- set ${name} = ${st(fallback)} | float(-1) -%}{%- set u = ${unit(fallback)} -%}{%- endif -%}
-{%- if u == '°F' and ${name} != -1 -%}{%- set ${name} = (${name} - 32) * 5 / 9 -%}{%- endif -%}`;
+	// Sets `<name>`: the temperature in °C, or -1 when unknown.
+	const temp = (name, id) => `
+{%- set ${name} = ${st(id)} | float(-1) -%}
+{%- if ${unit(id)} == '°F' and ${name} != -1 -%}{%- set ${name} = (${name} - 32) * 5 / 9 -%}{%- endif -%}`;
 	return {
 		class: "ha-visual-section",
 		visual: "printer",
@@ -204,32 +189,26 @@ function printerSection (options) {
 		refreshTimer: 60,
 		displayTemplate: `
 {%- set missing = ['unknown', 'unavailable', 'none', ''] -%}
-{%- set main = ${st(c.status)} | lower not in missing -%}
-{%- set rs = (${st(c.status)} if main else ${st(c.fallbackStatus)}) | lower | replace('_', ' ') | trim -%}
-{%- if ${st(c.printing)} == 'on' and not ('print' in rs or 'paus' in rs) -%}{%- set rs = 'printing' -%}{%- endif -%}
-{%- set pct_main = ${st(c.progress)} -%}
-{%- set pct = (pct_main if pct_main | lower not in missing else ${st(c.fallbackProgress)}) | float(0) | round(0) | int -%}
-{%- set tl_main = ${st(c.timeLeft)} -%}
-{%- set use_tl = tl_main | lower not in missing -%}
-{%- set tl = tl_main if use_tl else ${st(c.fallbackTimeLeft)} -%}
-{%- set tu = ${unit(c.timeLeft)} if use_tl else ${unit(c.fallbackTimeLeft)} -%}
+{%- set rs = ${st(c.status)} | lower | replace('_', ' ') | trim -%}
+{%- set pct = ${st(c.progress)} | float(0) | round(0) | int -%}
+{%- set tl = ${st(c.timeLeft)} -%}
+{%- set tu = ${unit(c.timeLeft)} -%}
 {%- if rs in missing -%}{%- set s = 'unavailable' -%}
 {%- elif 'offline' in rs or rs in ['off', 'closed'] -%}{%- set s = 'off' -%}
-{%- elif 'error' in rs or ${st(c.error)} == 'on' -%}{%- set s = 'error' -%}
+{%- elif 'error' in rs -%}{%- set s = 'error' -%}
 {%- elif 'paus' in rs -%}{%- set s = 'paused' -%}
 {%- elif 'print' in rs or 'start' in rs or 'resum' in rs or 'finishing' in rs or 'cancel' in rs -%}{%- set s = 'printing' -%}
 {%- elif rs == 'operational' and pct >= 100 -%}{%- set s = 'finished' -%}
 {%- else -%}{%- set s = 'ready' -%}
 {%- endif -%}
-${temp("nz", c.nozzle, c.fallbackNozzle)}${temp("nzt", c.nozzleTarget, c.fallbackNozzleTarget)}${temp("bd", c.bed, c.fallbackBed)}${temp("bdt", c.bedTarget, c.fallbackBedTarget)}
+${temp("nz", c.nozzle)}${temp("nzt", c.nozzleTarget)}${temp("bd", c.bed)}${temp("bdt", c.bedTarget)}
 {#- Offline, the last temperatures are stale. -#}
 {%- set live = s not in ['off', 'unavailable'] -%}
 {%- set nz_hot = live and nz >= 50 -%}{%- set bd_hot = live and bd >= 40 -%}
 {%- set nz_up = nzt > 0 and nz >= 0 and nz < nzt - 8 -%}{%- set bd_up = bdt > 0 and bd >= 0 and bd < bdt - 4 -%}
 {#- Warming up: before a print really starts, or a manual preheat. -#}
 {%- if (nz_up or bd_up) and (s in ['ready', 'finished'] or (s == 'printing' and pct < 3)) -%}{%- set s = 'heating' -%}{%- endif -%}
-{%- set file_main = ${st(c.file)} -%}
-{%- set file = file_main if file_main | lower not in missing else ${st(c.fallbackFile)} -%}
+{%- set file = ${st(c.file)} -%}
 {%- set file = '' if file | lower in missing else (file.split('/') | last | replace('.gcode', '') | replace('_', ' ')) -%}
 {%- set temps = [] -%}
 {%- if live and nz >= 0 and (nz_hot or nzt > 0) -%}{%- set temps = temps + ['Nozzle ' ~ (nz | round(0) | int) ~ ('/' ~ (nzt | round(0) | int) if nz_up else '') ~ '°'] -%}{%- endif -%}
