@@ -9,6 +9,7 @@ const NodeHelper = require("node_helper");
 const HomeAssistant = require("homeassistant");
 const HomeAssistantWS = require("homeassistant-ws");
 const Logger = require("./helpers/Logger");
+const { RunTracker } = require("./helpers/RunTracker");
 util = require('util'),
 
 
@@ -22,6 +23,7 @@ module.exports = NodeHelper.create({
 	buildHttpUrl,
 	onStateChangedEvent,
 	evaluateTemplate,
+	runJinja,
 	onWebsocketCloseEvent,
 	backoffWSConnection,
 });
@@ -98,10 +100,29 @@ async function evaluateTemplate(payload) {
 		this.logger.debug(`Evaluating template for ${payload.template}`);
 	}
 	const hass = this.connections[payload.identifier].hass;
-	const response = await hass.templates.render(payload.template);
+	const response = await hass.templates.render(await this.runJinja(payload) + payload.template);
 	return {
 		identifier: payload.identifier,
 		render: response
+	}
+}
+
+// For a section with `run: { entity, threshold }`: Jinja giving its template the
+// start and end of the appliance's latest run. Empty if they are not known.
+async function runJinja({ identifier, run }) {
+	if (!run || !run.entity) {
+		return "";
+	}
+	const connection = this.connections[identifier];
+	const key = JSON.stringify([run.entity, run.threshold]);
+	if (!connection.runs[key]) {
+		connection.runs[key] = new RunTracker(connection.hass, run.entity, run.threshold);
+	}
+	try {
+		return await connection.runs[key].jinja();
+	} catch (err) {
+		this.logger.error(`Unable to read the history of ${run.entity}: ${err.message}`);
+		return "";
 	}
 }
 
@@ -139,6 +160,7 @@ async function connect(payload) {
 		hass,
 		key,
 		settings: connectionConfig,
+		runs: {},
 		entities: existing ? existing.entities : []
 	};
 	if (existing) {
@@ -205,6 +227,8 @@ function connectWebsocket(obj, identifier, connectionConfig, callback) {
 				return;
 			}
 			self.connections[identifier].websocket = hassWs;
+			// Changes were missed while disconnected: read the history again.
+			connection.runs = {};
 			hassWs.on("state_changed", onStateChangedEvent.bind(self));
 			hassWs.on("ws_close", onWebsocketCloseEvent.bind(self));
 			// Ping the server periodically. A connection that drops without a close
@@ -251,6 +275,11 @@ function onStateChangedEvent(event) {
 		this.logger.debug(`Got state change for ${event.data.entity_id}`);
 	}
 	for (const connection in this.connections) {
+		for (const tracker of Object.values(this.connections[connection].runs)) {
+			if (tracker.entity === event.data.entity_id) {
+				tracker.add(event.data.new_state);
+			}
+		}
 		// A watched entry matches the entity_id, or "device_class:<class>" matches
 		// any entity whose old or new state has that device class.
 		const keys = [event.data.entity_id];

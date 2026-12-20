@@ -51,9 +51,9 @@
 			<div class="laundry-washer-lcd"><div class="laundry-lcd-box">${lcd ? `<span class="laundry-lcd${s === "error" ? " is-error" : ""}${s === "paused" ? " is-paused" : ""}">${lcd}</span>` : ""}</div></div>
 			<div class="laundry-washer-info"><div class="laundry-info"><div class="laundry-title">${label}</div><div class="laundry-sub${s === "error" ? " is-error" : ""}">${sub}</div>${meta}</div></div>`);
 	}
-	for (const [s, title, sub, dim] of [["running", "Drying", "Running", ""], ["off", "Off", "Idle", " is-dim"]]) {
+	for (const [s, title, sub, dim, more] of [["running", "Drying", "42 min so far", "", `<div class="laundry-meta">started 3:00 PM</div>`], ["off", "Off", "Finished 3:42 PM", " is-dim", `<div class="laundry-sub">25 min ago</div>`], ["off", "Off", "Idle", " is-dim", ""]]) {
 		add(`<div class="laundry-dryer-art"><div class="laundry-appliance laundry-dryer is-${s}">${laundryDryerSvg()}</div></div>
-			<div class="laundry-dryer-info"><div class="laundry-info"><div class="laundry-title${dim}">${title}</div><div class="laundry-sub">${sub}</div></div></div>`);
+			<div class="laundry-dryer-info"><div class="laundry-info"><div class="laundry-title${dim}">${title}</div><div class="laundry-sub">${sub}</div>${more}</div></div>`);
 	}
 </script>
 </body>

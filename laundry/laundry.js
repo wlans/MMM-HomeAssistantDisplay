@@ -339,7 +339,12 @@ function laundryDryerJinja (cfg) {
 {%- elif p | float(0) | int > ${Number(cfg.dryerPowerThreshold) || 0} -%}{%- set s = 'running' -%}
 {%- else -%}{%- set s = 'off' -%}
 {%- endif -%}
-{%- set hidden = ${cfg.hideDryerWhenOff ? "true" : "false"} and s != 'running' -%}`;
+{%- set hidden = ${cfg.hideDryerWhenOff ? "true" : "false"} and s != 'running' -%}
+{#- run_start and run_end come from the module (see \`run\` below), and are
+    missing if Home Assistant has no history for the sensor. -#}
+{%- set began = run_start if run_start is defined else none -%}
+{%- set ended = run_end if run_end is defined else none -%}
+{%- if ended and (now() - ended).total_seconds() >= 43200 -%}{%- set ended = none -%}{%- endif -%}`;
 }
 
 /* ------------------------------------------------------------ Sections -- */
@@ -414,12 +419,21 @@ function laundrySections (options) {
 			displayTemplate: `${laundryDryerJinja(cfg)}{{ '' if hidden else s }}`
 		},
 		{
-			// No countdown or percentage: the dryer only reports power.
+			// No countdown or percentage: the dryer only reports power. The
+			// module works out when it started and stopped from that.
+			run: { entity: cfg.dryer.power, threshold: Number(cfg.dryerPowerThreshold) || 0 },
 			class: "laundry-dryer-info",
 			triggerEntities: dryerEntities,
 			displayTemplate: `${laundryDryerJinja(cfg)}
 {%- if not hidden -%}<div class="laundry-info">
-{%- if s == 'running' -%}<div class="laundry-title">Drying</div><div class="laundry-sub">Running</div>
+{%- if s == 'running' -%}<div class="laundry-title">Drying</div>
+	{%- if began and not ended -%}
+	{%- set ran = ((now() - began).total_seconds() / 60) | int -%}
+<div class="laundry-sub">{{ (ran // 60 ~ ' h ' if ran >= 60 else '') ~ (ran % 60) }} min so far</div><div class="laundry-meta">started {{ as_local(began).strftime('%-I:%M %p') }}</div>
+	{%- else -%}<div class="laundry-sub">Running</div>{%- endif -%}
+{%- elif s == 'off' and ended -%}
+	{%- set ago = ((now() - ended).total_seconds() / 60) | int -%}
+<div class="laundry-title is-dim">Off</div><div class="laundry-sub">Finished {{ as_local(ended).strftime('%-I:%M %p') }}</div><div class="laundry-sub">{{ 'just now' if ago < 1 else ((ago ~ ' min') if ago < 60 else ((ago // 60) ~ ' h')) ~ ' ago' }}</div>
 {%- else -%}<div class="laundry-title is-dim">Off</div><div class="laundry-sub">Idle</div>
 {%- endif -%}</div>{%- endif -%}`
 		}

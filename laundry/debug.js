@@ -24,6 +24,7 @@
 const path = require("node:path");
 const HomeAssistant = require("homeassistant");
 const { laundrySections } = require("./laundry.js");
+const { RunTracker } = require("../helpers/RunTracker.js");
 const { haVisualSections } = require("../visuals/visuals.js");
 
 const args = process.argv.slice(2);
@@ -72,7 +73,14 @@ async function debugEntry (entry, index) {
 	console.log("\nSection templates (type: result):");
 	for (const s of sections) {
 		try {
-			const out = await hass.templates.render(s.displayTemplate);
+			let run = "";
+			if (s.run) {
+				run = await new RunTracker(hass, s.run.entity, s.run.threshold).jinja().catch((err) => {
+					console.log(`  ${s.class}: NO RUN TIMES: ${err.message}`);
+					return "";
+				});
+			}
+			const out = await hass.templates.render(run + s.displayTemplate);
 			const type = out !== null && typeof out === "object" ? "ERROR" : typeof out;
 			console.log(`  ${s.visual || s.class}: ${type}: ${short(out)}`);
 		} catch (err) {

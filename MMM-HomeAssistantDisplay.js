@@ -208,6 +208,7 @@ Module.register("MMM-HomeAssistantDisplay", {
 			this.sendSocketNotification("RENDER_SECTION_DISPLAY_TEMPLATE", {
 				identifier: this.identifier,
 				section: sectionId,
+				run: this.config.sections[sectionId].run,
 				template: this.config.sections[sectionId].displayTemplate
 			});
 		}
