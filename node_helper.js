@@ -37,10 +37,7 @@ function start() {
 function stop() {
 	for (const connection in this.connections) {
 		// homeassistant-ws has no unsubscribe; close the socket instead.
-		const ws = this.connections[connection].websocket;
-		if (ws && ws.rawClient && ws.rawClient.ws) {
-			ws.rawClient.ws.terminate();
-		}
+		closeWebsocket(this.connections[connection]);
 	}
 }
 
@@ -79,9 +76,12 @@ function socketNotificationReceived(notification, payload) {
 			break;
 		case "RENDER_SECTION_DISPLAY_TEMPLATE":
 			this.evaluateTemplate(payload).then((ret) => {
+				// Every open page gets this. The template lets a page skip
+				// results another page asked for with a different version.
 				this.sendSocketNotification("SECTION_DISPLAY_RENDERED", {
 					...ret, 
-					section: payload.section
+					section: payload.section,
+					template: payload.template
 				});
 			}).catch((err) => {
 				this.logger.error(
@@ -125,19 +125,52 @@ async function connect(payload) {
 		ignoreCert: payload.ignoreCert,
 		useTLS: payload.useTLS,
 	};
+	// Every page load sends CONNECT. Share one connection per module entry;
+	// otherwise each load adds a websocket that repeats every state change.
+	const key = JSON.stringify(connectionConfig);
+	const existing = this.connections[payload.identifier];
+	if (existing && existing.key === key) {
+		await this.backoffWSConnection(payload.identifier, connectionConfig);
+		return;
+	}
 	const hass = new HomeAssistant({...connectionConfig, host: this.buildHttpUrl(connectionConfig)});
 	this.logger.info(`HomeAssistant connected for ${payload.identifier}`);
 	this.connections[payload.identifier] = {
 		hass,
-		entities: []
+		key,
+		settings: connectionConfig,
+		entities: existing ? existing.entities : []
 	};
+	if (existing) {
+		closeWebsocket(existing);
+	}
 
 	await this.backoffWSConnection(payload.identifier, connectionConfig)
 }
 
+function rawSocket(connection) {
+	const ws = connection && connection.websocket;
+	return ws && ws.rawClient && ws.rawClient.ws;
+}
+
+function closeWebsocket(connection) {
+	const raw = rawSocket(connection);
+	if (raw && typeof raw.terminate === "function") {
+		raw.terminate();
+	}
+}
+
 async function backoffWSConnection(identifier, connectionConfig) {
-	self = this;
-	var call = backoff.call(this.connectWebsocket, this, identifier, connectionConfig, function(err, res) {		
+	const self = this;
+	const connection = this.connections[identifier];
+	// Already connected, or on its way: every open page asks to reconnect.
+	const raw = rawSocket(connection);
+	if (connection.connecting || (raw && raw.readyState === 1)) {
+		return;
+	}
+	connection.connecting = true;
+	var call = backoff.call(this.connectWebsocket, this, identifier, connectionConfig, function(err, res) {
+		connection.connecting = false;
 		if (err) {
 			self.logger.info(`Unable to connect to Home Assistant for ${identifier}: ` + err.message);
 		} else {
@@ -159,11 +192,18 @@ async function backoffWSConnection(identifier, connectionConfig) {
 
 function connectWebsocket(obj, identifier, connectionConfig, callback) {
 	var self = obj;
+	const connection = self.connections[identifier];
 	HomeAssistantWS.default({
 		...connectionConfig,
 		protocol: ((connectionConfig.useTLS) ? "wss" : "ws")
 	})
 		.then((hassWs) => {
+			if (self.connections[identifier] !== connection) {
+				// Replaced by a connection with other settings meanwhile.
+				closeWebsocket({ websocket: hassWs });
+				callback(null, hassWs);
+				return;
+			}
 			self.connections[identifier].websocket = hassWs;
 			hassWs.on("state_changed", onStateChangedEvent.bind(self));
 			hassWs.on("ws_close", onWebsocketCloseEvent.bind(self));
@@ -200,19 +240,10 @@ function connectWebsocket(obj, identifier, connectionConfig, callback) {
 }
 
 async function reconnectWebsocket(payload) {
-	const connectionConfig = {
-		host: payload.host,
-		port: payload.port,
-		token: payload.token,
-		useTLS: payload.useTLS,
-		ignoreCert: payload.ignoreCert
-	};
-	for (const connection in this.connections) {
-		if (connection == payload.identifier){
-			this.logger.info(`Reconnecting to Home Assistant websocket for ${payload.identifier}`);		
-			await this.backoffWSConnection(payload.identifier, connectionConfig)
-		}		
-	}
+	// Unknown identifiers were already rejected. Use the settings the entry is
+	// connected with, as the page asking may still have older ones.
+	this.logger.info(`Reconnecting to Home Assistant websocket for ${payload.identifier}`);
+	await this.backoffWSConnection(payload.identifier, this.connections[payload.identifier].settings);
 }
 
 function onStateChangedEvent(event) {
@@ -240,7 +271,7 @@ function onStateChangedEvent(event) {
 
 function onWebsocketCloseEvent(event) {
 	for (const connection in this.connections) {
-		if (event.target == this.connections[connection].websocket.rawClient.ws) {
+		if (event.target && event.target === rawSocket(this.connections[connection])) {
 			this.logger.debug(`Hass WS Disconnected (${connection})`);
 			this.sendSocketNotification("HASSWS_DISCONNECTED", {
 				identifier: connection,

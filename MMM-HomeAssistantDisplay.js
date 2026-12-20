@@ -233,6 +233,11 @@ Module.register("MMM-HomeAssistantDisplay", {
 					break;
 				case "SECTION_DISPLAY_RENDERED": {
 					const section = this.config.sections[payload.section];
+					// Results go to every open page. Skip those requested by a
+					// page still running another version or config.
+					if (!section || (payload.template !== undefined && payload.template !== section.displayTemplate)) {
+						break;
+					}
 					// The REST client parses responses as JSON, so a template
 					// error arrives as an object ({ message }) instead of text.
 					if (payload.render !== null && typeof payload.render === "object") {
