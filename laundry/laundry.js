@@ -22,7 +22,9 @@ const LAUNDRY = {
 	dryerPowerThreshold: 0,
 	// The power sensor cannot see the dryer tumble while its heater is off,
 	// which happens for up to 8 minutes at a time near the end of a load. So
-	// it counts as running until the power has been off for this many minutes.
+	// it shows as off only after this many minutes without power,
+	dryerOffMinutes: 5,
+	// and if power returns within this many, it is still the same load.
 	dryerPauseMinutes: 10,
 
 	// Washer: two integrations combined. Home Assistant's built-in LG ThinQ
@@ -354,7 +356,7 @@ function laundryDryerJinja (cfg) {
 {%- set ended = run_end if run_end is defined else none -%}
 {%- if ended and (now() - ended).total_seconds() >= 43200 -%}{%- set ended = none -%}{%- endif -%}
 {#- Only the heater is off: still running. -#}
-{%- if s == 'off' and ended and (now() - ended).total_seconds() < ${(Number(cfg.dryerPauseMinutes) || 0) * 60} -%}
+{%- if s == 'off' and ended and (now() - ended).total_seconds() < ${(Number(cfg.dryerOffMinutes) || 0) * 60} -%}
 	{%- set s = 'running' -%}{%- set ended = none -%}
 {%- endif -%}
 {%- set hidden = ${cfg.hideDryerWhenOff ? "true" : "false"} and s != 'running' -%}`;
