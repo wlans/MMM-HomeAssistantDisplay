@@ -108,8 +108,7 @@ async function evaluateTemplate(payload) {
 }
 
 // For a section with `run: { entity, threshold }`: Jinja giving its template the
-// start and end of the appliance's latest run, and the estimated minutes left.
-// Empty if they are not known.
+// start and end of the appliance's latest run. Empty if they are not known.
 async function runJinja({ identifier, run }) {
 	if (!run || !run.entity) {
 		return "";
@@ -229,7 +228,7 @@ function connectWebsocket(obj, identifier, connectionConfig, callback) {
 			}
 			self.connections[identifier].websocket = hassWs;
 			// Changes were missed while disconnected: read the history again.
-			Object.values(connection.runs).forEach((tracker) => tracker.reload());
+			connection.runs = {};
 			hassWs.on("state_changed", onStateChangedEvent.bind(self));
 			hassWs.on("ws_close", onWebsocketCloseEvent.bind(self));
 			// Ping the server periodically. A connection that drops without a close

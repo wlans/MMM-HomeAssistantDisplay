@@ -342,9 +342,7 @@ laundry: {
 }
 ```
 
-The dryer only reports power, so the module works out its run from that: how long it has been going and when it started, then when it finished (for 12 hours). It reads the last 10 days of the power sensor from Home Assistant's history, so this survives a mirror restart, but the sensor must not be excluded from the recorder. A pause of up to 5 minutes counts as the same run.
-
-While the dryer runs, the module also estimates the time left ("about 15 min left") from past loads that used power in a similar way. It needs at least 4 past loads of 10 minutes or more, and shows no estimate when predicting those loads from each other is typically more than 15 minutes off. `node laundry/debug.js` lists the loads it found and how close the estimate usually is.
+The dryer only reports power, so the module works out its run from that: how long it has been going and when it started, then when it finished (for 12 hours). It reads the last 24 hours of the power sensor from Home Assistant's history, so this survives a mirror restart, but the sensor must not be excluded from the recorder. A pause of up to 5 minutes counts as the same run.
 
 With `laundry` set, the module shows only the washer and dryer: any `sections` in the same entry are ignored, so use a separate entry for other Home Assistant content. Open `laundry/preview.html` from a local web server to see every state with sample data.
 
