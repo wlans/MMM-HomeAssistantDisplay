@@ -1,6 +1,7 @@
 /* Works out when an appliance last started and stopped, from one sensor:
  *
- *   { entity, threshold }      power; runs while whole watts > threshold
+ *   { entity, threshold, pause }  power; runs while whole watts > threshold.
+ *                              Power back within `pause` minutes is the same run.
  *   { entity, working, done }  stage; runs while it is one of `working`. The run
  *                              counts as finished, not cancelled, if its last
  *                              stage or the one after it is in `done`.
@@ -10,8 +11,6 @@
  */
 const MINUTE = 60 * 1000;
 const WINDOW = 24 * 60 * MINUTE;
-// Power back within this long (door opened, clothes added) is the same run.
-const MAX_PAUSE = 5 * MINUTE;
 // A finished run shorter than this (drum light, a button press) is ignored.
 const MIN_RUN = 3 * MINUTE;
 const RETRY = MINUTE;
@@ -43,6 +42,7 @@ class RunTracker {
 		this.hass = hass;
 		this.entity = options.entity;
 		this.threshold = Number(options.threshold) || 0;
+		this.pause = (Number(options.pause) || 0) * MINUTE;
 		this.working = options.working;
 		this.done = options.done;
 		this.samples = [];
@@ -90,7 +90,7 @@ class RunTracker {
 		await this.loading;
 		const oldest = Date.now() - WINDOW;
 		this.samples = this.samples.filter((s) => s.time >= oldest).sort((a, b) => a.time - b.time);
-		return latestRun(this.samples, this.working ? 0 : MAX_PAUSE);
+		return latestRun(this.samples, this.pause);
 	}
 
 	// Jinja that sets run_start and run_end (none while running).

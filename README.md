@@ -321,6 +321,7 @@ laundry: {
     hideWasherWhenOff: false,
     hideDryerWhenOff: false,
     dryerPowerThreshold: 0,   // dryer runs while whole watts > this
+    dryerPauseMinutes: 10,    // and until the power has been off this long
     washer: {
         // LG ThinQ (live)
         runState: "sensor.basement_top_load_washer_current_status",
@@ -342,7 +343,7 @@ laundry: {
 }
 ```
 
-The dryer only reports power, so the module works out its run from that: how long it has been going and when it started, then when it finished (for 12 hours). It reads the last 24 hours of the power sensor from Home Assistant's history, so this survives a mirror restart, but the sensor must not be excluded from the recorder. A pause of up to 5 minutes counts as the same run.
+The dryer only reports power, so the module works out its run from that: how long it has been going and when it started, then when it finished (for 12 hours). It reads the last 24 hours of the power sensor from Home Assistant's history, so this survives a mirror restart, but the sensor must not be excluded from the recorder. A power sensor may read 0 while the dryer tumbles with its heater off, so it counts as running until the power has been off for `dryerPauseMinutes`; the finish time shown is still when the power went off.
 
 With `laundry` set, the module shows only the washer and dryer: any `sections` in the same entry are ignored, so use a separate entry for other Home Assistant content. Open `laundry/preview.html` from a local web server to see every state with sample data.
 

@@ -20,6 +20,10 @@ const LAUNDRY = {
 	// The dryer counts as running while its power average, rounded down to
 	// whole watts, is above this. 0 matches the old `| int <= 0` check.
 	dryerPowerThreshold: 0,
+	// The power sensor cannot see the dryer tumble while its heater is off,
+	// which happens for up to 8 minutes at a time near the end of a load. So
+	// it counts as running until the power has been off for this many minutes.
+	dryerPauseMinutes: 10,
 
 	// Washer: two integrations combined. Home Assistant's built-in LG ThinQ
 	// integration is updated by LG in near real time, so it decides the
@@ -331,6 +335,11 @@ function laundryWasherJinja (cfg) {
 {%- set hidden = ${cfg.hideWasherWhenOff ? "true" : "false"} and s in ['off', 'unavailable'] -%}`;
 }
 
+// For the module, which works out when the dryer started and stopped.
+function laundryDryerRun (cfg) {
+	return { entity: cfg.dryer.power, threshold: Number(cfg.dryerPowerThreshold) || 0, pause: Number(cfg.dryerPauseMinutes) || 0 };
+}
+
 function laundryDryerJinja (cfg) {
 	const D = cfg.dryer;
 	return `
@@ -339,12 +348,16 @@ function laundryDryerJinja (cfg) {
 {%- elif p | float(0) | int > ${Number(cfg.dryerPowerThreshold) || 0} -%}{%- set s = 'running' -%}
 {%- else -%}{%- set s = 'off' -%}
 {%- endif -%}
-{%- set hidden = ${cfg.hideDryerWhenOff ? "true" : "false"} and s != 'running' -%}
-{#- run_start and run_end come from the module (see \`run\` below), and are
+{#- run_start and run_end come from the module (see laundryDryerRun), and are
     missing if Home Assistant has no history for the sensor. -#}
 {%- set began = run_start if run_start is defined else none -%}
 {%- set ended = run_end if run_end is defined else none -%}
-{%- if ended and (now() - ended).total_seconds() >= 43200 -%}{%- set ended = none -%}{%- endif -%}`;
+{%- if ended and (now() - ended).total_seconds() >= 43200 -%}{%- set ended = none -%}{%- endif -%}
+{#- Only the heater is off: still running. -#}
+{%- if s == 'off' and ended and (now() - ended).total_seconds() < ${(Number(cfg.dryerPauseMinutes) || 0) * 60} -%}
+	{%- set s = 'running' -%}{%- set ended = none -%}
+{%- endif -%}
+{%- set hidden = ${cfg.hideDryerWhenOff ? "true" : "false"} and s != 'running' -%}`;
 }
 
 /* ------------------------------------------------------------ Sections -- */
@@ -414,6 +427,7 @@ function laundrySections (options) {
 		},
 		{
 			class: "laundry-dryer-art",
+			run: laundryDryerRun(cfg),
 			laundryArt: "dryer",
 			triggerEntities: dryerEntities,
 			displayTemplate: `${laundryDryerJinja(cfg)}{{ '' if hidden else s }}`
@@ -421,7 +435,7 @@ function laundrySections (options) {
 		{
 			// No countdown or percentage: the dryer only reports power. The
 			// module works out when it started and stopped from that.
-			run: { entity: cfg.dryer.power, threshold: Number(cfg.dryerPowerThreshold) || 0 },
+			run: laundryDryerRun(cfg),
 			class: "laundry-dryer-info",
 			triggerEntities: dryerEntities,
 			displayTemplate: `${laundryDryerJinja(cfg)}
