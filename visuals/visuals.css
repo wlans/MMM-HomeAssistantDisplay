@@ -1,5 +1,5 @@
-/* Make-up air and 3D printer displays (MMM-HomeAssistantDisplay).
- * Loaded by the module when `makeupAir` or `printer` is set.
+/* Make-up air, 3D printer and dishwasher displays (MMM-HomeAssistantDisplay).
+ * Loaded by the module when `makeupAir`, `printer` or `dishwasher` is set.
  */
 
 .ha-visual {
@@ -15,6 +15,25 @@
 /* In the same entry as `laundry`: span the washer and dryer columns. */
 .laundry > .ha-visual-section { grid-column: 1 / -1; margin-top: 12px; }
 .laundry .ha-visual { --visual-w: 130px; gap: 18px; }
+
+/* The dishwasher instead joins the washer and dryer: a third machine in their
+ * row, with its text underneath in the laundry style. */
+.laundry:has(.ha-visual-dishwasher) { grid-template-columns: repeat(3, var(--laundry-w)); }
+.laundry > .ha-dishwasher-section,
+.laundry .ha-visual-dishwasher { display: contents; }
+.laundry .ha-visual-dishwasher > * { --dw-col: 3; }
+.laundry:not(:has(.laundry-washer-art)) .ha-visual-dishwasher > *,
+.laundry:not(:has(.laundry-dryer-art)) .ha-visual-dishwasher > * { --dw-col: 2; }
+.laundry:not(:has(.laundry-washer-art, .laundry-dryer-art)) .ha-visual-dishwasher > * { --dw-col: 1; }
+.laundry .ha-visual-dishwasher .ha-visual-art { grid-area: 1 / var(--dw-col); align-self: end; width: var(--laundry-w); }
+.laundry .ha-visual-dishwasher .ha-visual-info { grid-area: 2 / var(--dw-col); width: var(--laundry-w); min-width: 0; text-align: center; line-height: 1.25; }
+.laundry .ha-visual-dishwasher .ha-visual-label { display: none; }
+.laundry .ha-visual-dishwasher .ha-visual-value { font-size: 20px; }
+/* Too narrow for "Heating · done 5:20 PM": just "Done 5:20 PM". */
+.laundry .ha-visual-dishwasher .ha-visual-phase { display: none; }
+.laundry .ha-visual-dishwasher .ha-visual-note::first-letter { text-transform: uppercase; }
+.laundry .ha-visual-dishwasher .ha-visual-sub,
+.laundry .ha-visual-dishwasher .ha-visual-note { font-size: 14px; white-space: normal; }
 
 .ha-visual-art { flex: none; width: var(--visual-w); }
 
@@ -115,6 +134,49 @@
 
 /* Not printing: park the gantry clear of the bed. */
 .ha-visual-printer:not(.is-printing, .is-paused) .pr-gantry { transform: translateY(-44px); }
+
+/* ----- Dishwasher -------------------------------------------------------- */
+
+.dw-led { fill: #2b2e31; }
+.dw-lcd { fill: #9fd8ff; }
+.dw-dishes { opacity: 0.45; transition: opacity 1s; }
+.dw-light, .dw-water, .dw-heat { opacity: 0; transition: opacity 1.5s; }
+.dw-steam, .dw-drop { opacity: 0; }
+.dw-jet { stroke-dasharray: 5 8; }
+.dw-open { display: none; }
+
+@keyframes dw-arm { from { transform: scaleX(1); } to { transform: scaleX(-1); } }
+@keyframes dw-jet { to { stroke-dashoffset: -13; } }
+@keyframes dw-drop {
+	0% { opacity: 0; transform: translateY(0); }
+	20% { opacity: 0.8; }
+	80% { opacity: 0.6; }
+	100% { opacity: 0; transform: translateY(58px); }
+}
+@keyframes dw-steam {
+	0% { opacity: 0; transform: translateY(26px) scale(0.6); }
+	40% { opacity: 1; }
+	100% { opacity: 0; transform: translateY(-30px) scale(1.4); }
+}
+
+.ha-visual-dishwasher.is-running .dw-led { fill: #9fd8ff; }
+.ha-visual-dishwasher.is-running .dw-light,
+.ha-visual-dishwasher.is-open .dw-light { opacity: 1; }
+.ha-visual-dishwasher.is-running .dw-dishes,
+.ha-visual-dishwasher.is-open .dw-dishes { opacity: 1; }
+.ha-visual-dishwasher.is-running .dw-water { opacity: 0.75; }
+.ha-visual-dishwasher.is-running .dw-arm { animation: dw-arm 1.3s ease-in-out infinite alternate; }
+.ha-visual-dishwasher.is-running .dw-jet { animation: dw-jet 0.5s linear infinite; }
+.ha-visual-dishwasher.is-running .dw-drop { animation: dw-drop 3.2s ease-in infinite; }
+.ha-visual-dishwasher.is-running g:nth-of-type(2n) > .dw-drop { animation-delay: -1.1s; }
+.ha-visual-dishwasher.is-running g:nth-of-type(3n) > .dw-drop { animation-delay: -2.2s; }
+.ha-visual-dishwasher.is-heating .dw-led { fill: #ff9a5c; }
+.ha-visual-dishwasher.is-heating .dw-heat { opacity: 1; }
+.ha-visual-dishwasher.is-heating .dw-steam { animation: dw-steam 4.5s linear infinite; }
+.ha-visual-dishwasher.is-heating g:nth-of-type(2n) > .dw-steam { animation-delay: -1.5s; }
+.ha-visual-dishwasher.is-heating g:nth-of-type(3n) > .dw-steam { animation-delay: -3s; }
+.ha-visual-dishwasher.is-open .dw-open { display: inline; }
+.ha-visual-dishwasher.is-open .dw-shut { display: none; }
 
 .ha-visual.is-off .ha-visual-art,
 .ha-visual.is-unavailable .ha-visual-art { opacity: 0.7; }

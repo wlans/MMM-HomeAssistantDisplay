@@ -25,10 +25,11 @@ Module.register("MMM-HomeAssistantDisplay", {
 		// true, or an options object, to show the animated washer and dryer.
 		// See laundry/laundry.js for the options.
 		laundry: false,
-		// true, or an options object, to show the animated make-up air vent
-		// and 3D printer. See visuals/visuals.js for the options.
+		// true, or an options object, to show the animated make-up air vent,
+		// 3D printer and dishwasher. See visuals/visuals.js for the options.
 		makeupAir: false,
-		printer: false
+		printer: false,
+		dishwasher: false
 	},
 	requiresVersion: "2.1.0", // Required version of MagicMirror
 	start: function () {
@@ -73,8 +74,8 @@ Module.register("MMM-HomeAssistantDisplay", {
 		this.renderTemplates("foo");
 		self.updateDom(self.config.animationSpeed);
 	},
-	// Built-in displays: show only the ones enabled by `laundry`, `makeupAir`
-	// and `printer`. Any configured sections are then ignored.
+	// Built-in displays: show only the ones enabled by `laundry`, `makeupAir`,
+	// `printer` and `dishwasher`. Any configured sections are then ignored.
 	setupVisuals: function () {
 		const sections = [];
 		const classes = this.config.class ? [this.config.class] : [];
@@ -86,11 +87,11 @@ Module.register("MMM-HomeAssistantDisplay", {
 				Log.error(`${this.name}: laundry/laundry.js did not load; laundry display disabled.`);
 			}
 		}
-		if (this.config.makeupAir || this.config.printer) {
+		if (this.config.makeupAir || this.config.printer || this.config.dishwasher) {
 			if (typeof haVisualSections === "function") {
 				sections.push(...haVisualSections(this.config));
 			} else {
-				Log.error(`${this.name}: visuals/visuals.js did not load; make-up air and printer displays disabled.`);
+				Log.error(`${this.name}: visuals/visuals.js did not load; make-up air, printer and dishwasher displays disabled.`);
 			}
 		}
 		if (sections.length > 0) {
@@ -164,7 +165,7 @@ Module.register("MMM-HomeAssistantDisplay", {
 		if (this.config.laundry) {
 			scripts.push(this.file("laundry/laundry.js"));
 		}
-		if (this.config.makeupAir || this.config.printer) {
+		if (this.config.makeupAir || this.config.printer || this.config.dishwasher) {
 			scripts.push(this.file("visuals/visuals.js"));
 		}
 		return scripts;
@@ -175,7 +176,7 @@ Module.register("MMM-HomeAssistantDisplay", {
 		if (this.config.laundry) {
 			styles.push(this.file("laundry/laundry.css"));
 		}
-		if (this.config.makeupAir || this.config.printer) {
+		if (this.config.makeupAir || this.config.printer || this.config.dishwasher) {
 			styles.push(this.file("visuals/visuals.css"));
 		}
 		return styles;
@@ -241,6 +242,9 @@ Module.register("MMM-HomeAssistantDisplay", {
 					const render = payload.render === undefined || payload.render === null ? "" : String(payload.render).trim();
 					if (render === section.render) {
 						// Unchanged: leave the DOM, and any running CSS animation, alone.
+						break;
+					}
+					if (section.visual && section.render !== undefined && haVisualHolds(render)) {
 						break;
 					}
 					const hadContent = Boolean(section.render);

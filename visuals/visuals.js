@@ -1,13 +1,13 @@
-/* Make-up air and 3D printer displays for MMM-HomeAssistantDisplay
+/* Make-up air, 3D printer and dishwasher displays for MMM-HomeAssistantDisplay
  *
- * Loaded by the module when its config has `makeupAir` or `printer` set to
- * true (or an options object). Home Assistant renders one short line per
+ * Loaded by the module when its config has `makeupAir`, `printer` or
+ * `dishwasher` set to true (or an options object). Home Assistant renders one short line per
  * display, "state|progress|screen text|html"; the drawing itself is built here once
  * and only gets a new `is-<state>` class and `--p` progress value, so its
  * animation is never restarted by a sensor update.
  */
 
-// Defaults. Override with `makeupAir: { ... }` / `printer: { ... }`.
+// Defaults. Override with `makeupAir: { ... }` and so on.
 const MAKEUP_AIR = {
 	label: "Make-up air",
 	entity: "switch.make_up_air_socket_1",
@@ -27,6 +27,24 @@ const PRINTER = {
 	nozzleTarget: "sensor.octoprint_tool_0_target",
 	bed: "sensor.octoprint_bed_temperature",
 	bedTarget: "sensor.octoprint_bed_target"
+};
+
+const DISHWASHER = {
+	label: "Dishwasher",
+	hideWhenOff: false,
+	// Watts of the dishwasher's circuit. This decides whether it is running:
+	// Home Assistant's Midea integration has no status entity, and its
+	// time_remaining shows a finish time even when nothing is running.
+	power: "sensor.dishwasher_outlets_power_minute_average",
+	// Above runWatts: running. Up to idleWatts: off. In between (a pause in a
+	// cycle, or the short pump-out an hour after it): no change.
+	runWatts: 15,
+	idleWatts: 2,
+	heatWatts: 400,
+	// Midea. timeRemaining is a finish timestamp, shown only while running.
+	timeRemaining: "sensor.kitchen_dishwasher_time_remaining",
+	door: "binary_sensor.kitchen_dishwasher_opening",
+	rinseAid: "binary_sensor.kitchen_dishwasher_rinse_aid"
 };
 
 /* ------------------------------------------------------------------ SVG -- */
@@ -106,9 +124,52 @@ function printerSvg () {
 </svg>`;
 }
 
+// Front view with a glass door, so the racks and spray arms show.
+function dishwasherSvg () {
+	const plates = [0, 1, 2, 3, 4, 5, 6].map((i) => `<ellipse cx="${40 + i * 11.5}" cy="103" rx="4.6" ry="13" fill="url(#dw-plate)" stroke="#8d9398" stroke-width=".6"/><ellipse cx="${41 + i * 11.5}" cy="103" rx="2.5" ry="8.5" fill="none" stroke="#9aa1a7" stroke-width=".6"/>`).join("");
+	const glasses = [36, 50, 64].map((x) => `<path d="M${x} 68 L${x + 1.2} 52 H${x + 8.8} L${x + 10} 68 Z" fill="#bcd6e4" fill-opacity=".28" stroke="#c3d5df" stroke-width=".8"/>`).join("");
+	const mugs = [80, 97].map((x) => `<path d="M${x} 68 V56 Q${x} 54 ${x + 2} 54 H${x + 9} Q${x + 11} 54 ${x + 11} 56 V68 Z" fill="url(#dw-plate)"/><path d="M${x + 11} 58 q4 0 4 3.5 t-4 3.5" fill="none" stroke="#b5babf" stroke-width="1.6"/>`).join("");
+	const rack = (y, h) => `<path d="M30 ${y - h} V${y} H120 V${y - h} M30 ${y - h / 2} H120 ${[42, 54, 66, 78, 90, 102, 114].map((x) => `M${x - 3} ${y - h} V${y}`).join(" ")}" fill="none" stroke="#a6abb0" stroke-width="1" opacity=".8"/>`;
+	const jets = (y, len) => [-34, -20, -7, 7, 20, 34].map((x) => `M${75 + x * .8} ${y} L${75 + x * 1.15} ${y - len}`).join(" ");
+	const arm = (y) => `<g transform="translate(75 ${y})"><g class="dw-arm"><rect x="-35" y="-1.8" width="70" height="3.6" rx="1.8" fill="#c9cdd1"/></g><rect x="-4" y="-2.6" width="8" height="6" rx="1.5" fill="#83888d"/></g>`;
+	const drops = [[40, 48], [58, 62], [79, 46], [96, 66], [111, 52]].map(([x, y]) => `<g transform="translate(${x} ${y})"><path class="dw-drop" d="M0 -3 C1.8 0 1.8 2.4 0 2.6 C-1.8 2.4 -1.8 0 0 -3 Z" fill="#cfeaff"/></g>`).join("");
+	const steam = [48, 75, 102].map((x) => `<g transform="translate(${x} 80)"><circle class="dw-steam" r="15" fill="url(#dw-puff)"/></g>`).join("");
+	return `<svg viewBox="8 6 134 152" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+	<linearGradient id="dw-steel" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#777b80"/><stop offset=".35" stop-color="#c6c9cd"/><stop offset="1" stop-color="#7d8186"/></linearGradient>
+	<linearGradient id="dw-tub" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#22292e"/><stop offset="1" stop-color="#12171a"/></linearGradient>
+	<linearGradient id="dw-plate" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#e6e9ec"/><stop offset="1" stop-color="#a9aeb3"/></linearGradient>
+	<radialGradient id="dw-lamp" cx=".5" cy="0" r="1"><stop offset="0" stop-color="#bfe4ff" stop-opacity=".5"/><stop offset="1" stop-color="#bfe4ff" stop-opacity="0"/></radialGradient>
+	<linearGradient id="dw-heat" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ff9a5c" stop-opacity="0"/><stop offset="1" stop-color="#ff9a5c" stop-opacity=".5"/></linearGradient>
+	<radialGradient id="dw-puff"><stop offset="0" stop-color="#e8f2f8" stop-opacity=".4"/><stop offset="1" stop-color="#e8f2f8" stop-opacity="0"/></radialGradient>
+	<clipPath id="dw-window"><rect x="25" y="42" width="100" height="94" rx="4"/></clipPath>
+</defs>
+<rect x="12" y="9" width="126" height="141" rx="4" fill="url(#dw-steel)"/>
+<rect x="18" y="150" width="114" height="6" fill="#24272a"/>
+<rect x="12" y="9" width="126" height="20" rx="4" fill="#2a2d31"/>
+<circle class="dw-led" cx="103" cy="19" r="2.2"/>
+<rect x="53" y="12" width="44" height="14" rx="2" fill="#0b151b" stroke="#3c4044" stroke-width=".8"/>
+<text class="dw-lcd" x="75" y="23" text-anchor="middle" font-size="11" font-family="Helvetica Neue, Arial, sans-serif"></text>
+<text x="18" y="22.2" font-size="9" fill="#e6e8ea" font-family="Helvetica Neue, Arial, sans-serif">Midea</text>
+<path d="M110 19 H115 M119 19 H124 M128 19 H133" stroke="#7d8287" stroke-width="2" stroke-linecap="round"/>
+<rect x="25" y="42" width="100" height="94" rx="4" fill="url(#dw-tub)"/>
+<g clip-path="url(#dw-window)">
+	<rect class="dw-light" x="25" y="42" width="100" height="94" fill="url(#dw-lamp)"/>
+	<g class="dw-dishes">${glasses}${mugs}${rack(70, 9)}${plates}${rack(118, 13)}</g>
+	${arm(77)}${arm(127)}
+	<rect class="dw-heat" x="25" y="106" width="100" height="30" fill="url(#dw-heat)"/>
+	<g class="dw-water" fill="none" stroke="#9bd3f7" stroke-linecap="round"><path class="dw-jet" d="${jets(74, 30)}" stroke-width="1.3"/><path class="dw-jet" d="${jets(124, 42)}" stroke-width="1.5"/></g>
+	${steam}${drops}
+</g>
+<rect x="25" y="42" width="100" height="94" rx="4" fill="none" stroke="#4a4e53" stroke-width="2.5"/>
+<g class="dw-shut"><path d="M32 46 H56 L38 132 H32 Z" fill="#fff" opacity=".05"/><rect x="30" y="33" width="90" height="4.6" rx="2.3" fill="#eceef0" stroke="#74787c" stroke-width=".7"/></g>
+<g class="dw-open"><path d="M25 136 H125 L136 152 H14 Z" fill="url(#dw-steel)" stroke="#55595d" stroke-width="1"/><path d="M34 139 H116 L122 148 H28 Z" fill="#3a4046"/><rect x="14" y="152" width="122" height="4.5" rx="1.5" fill="#dcdee1"/></g>
+</svg>`;
+}
+
 /* ------------------------------------------------------------- Drawing -- */
 
-const HA_VISUALS = { makeupair: makeupAirSvg, printer: printerSvg };
+const HA_VISUALS = { makeupair: makeupAirSvg, printer: printerSvg, dishwasher: dishwasherSvg };
 let haVisualCount = 0;
 
 // Ids are page-wide, so each drawing gets its own: otherwise every printer
@@ -136,6 +197,11 @@ function haVisualHtml (kind, render) {
 	return `<div class="ha-visual ha-visual-${kind} ${v.classes}" style="--p: ${v.p}"><div class="ha-visual-art">${haVisualSvg(kind).replace("></text>", `>${v.lcd}</text>`)}</div><div class="ha-visual-info">${v.html}</div></div>`;
 }
 
+// A "hold" render means the reading is ambiguous: keep what is on screen.
+function haVisualHolds (render) {
+	return (/^[a-z -]*\bhold\b/).test(String(render));
+}
+
 // Update a display that is already on screen without touching its drawing.
 function haVisualUpdate (el, kind, render) {
 	const root = el.querySelector(".ha-visual");
@@ -149,7 +215,7 @@ function haVisualUpdate (el, kind, render) {
 		root.className = cls;
 	}
 	root.style.setProperty("--p", v.p);
-	const lcd = root.querySelector(".pr-lcd");
+	const lcd = root.querySelector("svg text");
 	if (lcd) {
 		lcd.textContent = v.lcd;
 	}
@@ -236,15 +302,45 @@ ${temp("nz", c.nozzle)}${temp("nzt", c.nozzleTarget)}${temp("bd", c.bed)}${temp(
 	};
 }
 
-// Sections for one module entry's `makeupAir` and `printer` settings.
+function dishwasherSection (options) {
+	const c = { ...DISHWASHER, ...(typeof options === "object" ? options : {}) };
+	const on = (id) => (id ? `is_state('${id}', 'on')` : "false");
+	return {
+		class: "ha-visual-section ha-dishwasher-section",
+		visual: "dishwasher",
+		triggerEntities: [c.power, c.timeRemaining, c.door, c.rinseAid].filter(Boolean),
+		refreshTimer: 60,
+		displayTemplate: `
+{%- set w = states('${c.power}') | float(0) -%}
+{%- set hold = w > ${Number(c.idleWatts)} and w <= ${Number(c.runWatts)} -%}
+{%- set s = 'open' if ${on(c.door)} else ('running' if w > ${Number(c.idleWatts)} else 'off') -%}
+{%- set heat = s == 'running' and w >= ${Number(c.heatWatts)} -%}
+{%- set tl = ${c.timeRemaining ? `states('${c.timeRemaining}')` : "''"} -%}
+{%- set secs = 0 -%}
+{%- if s == 'running' and tl is match('^[0-9]{4}-[0-9]{2}-[0-9]{2}') -%}
+	{%- set end_dt = as_datetime(tl) -%}
+	{%- if end_dt -%}{%- set secs = (end_dt - now()).total_seconds() -%}{%- endif -%}
+{%- endif -%}
+{%- set mins = (secs / 60) | round(0, 'ceil') | int -%}
+{%- if not (${c.hideWhenOff ? "true" : "false"} and s == 'off') -%}
+{{ s }}{{ ' heating' if heat else '' }}{{ ' hold' if hold and s == 'running' else '' }}|0|{{ '%d:%02d' % (mins // 60, mins % 60) if mins > 0 else '' }}|<div class="ha-visual-label">${c.label}</div><div class="ha-visual-value">{{ {'open': 'Door open', 'running': 'Running'}.get(s, 'Off') }}</div>
+{%- if mins > 0 -%}<div class="ha-visual-sub">{{ (mins // 60) ~ 'h ' if mins >= 60 else '' }}{{ mins % 60 }}m remaining</div>{%- endif -%}
+{%- if s == 'running' -%}<div class="ha-visual-note">{% if mins > 0 %}<span class="ha-visual-phase">{% endif %}{{ 'Heating' if heat else 'Washing' }}{% if mins > 0 %} · </span>done {{ as_local(end_dt).strftime('%-I:%M %p') }}{% endif %}</div>{%- endif -%}
+{%- if ${on(c.rinseAid)} -%}<div class="ha-visual-note">Rinse aid low</div>{%- endif -%}
+{%- endif -%}`
+	};
+}
+
+// Sections for one module entry's `makeupAir`, `printer` and `dishwasher`.
 function haVisualSections (config) {
 	return [
 		config.makeupAir && makeupAirSection(config.makeupAir),
-		config.printer && printerSection(config.printer)
+		config.printer && printerSection(config.printer),
+		config.dishwasher && dishwasherSection(config.dishwasher)
 	].filter(Boolean);
 }
 
 // For tests and laundry/debug.js.
 if (typeof module !== "undefined" && module.exports) {
-	module.exports = { haVisualSections, haVisualHtml, haVisualUpdate };
+	module.exports = { haVisualSections, haVisualHtml, haVisualUpdate, haVisualHolds };
 }

@@ -4,8 +4,8 @@
  *   cd ~/MagicMirror/modules/MMM-HomeAssistantDisplay && node laundry/debug.js
  *
  * Reads MagicMirror's config.js (or the path given as the first argument),
- * finds the MMM-HomeAssistantDisplay entries with `laundry`, `makeupAir` or `printer` set, and for each
- * one asks Home Assistant, with that entry's own connection settings, for:
+ * finds the MMM-HomeAssistantDisplay entries with `laundry`, `makeupAir`, `printer`
+ * or `dishwasher` set, and for each one asks Home Assistant, with that entry's own connection settings, for:
  *   - the current state and unit of every laundry entity, and
  *   - the result of every laundry section template, exactly as the module
  *     requests it.
@@ -119,9 +119,9 @@ async function watchEntry (entry, entities) {
 async function main () {
 	console.log(`Config: ${configPath}`);
 	const config = require(configPath);
-	const entries = (config.modules || []).filter((m) => m.module === "MMM-HomeAssistantDisplay" && m.config && (m.config.laundry || m.config.makeupAir || m.config.printer));
+	const entries = (config.modules || []).filter((m) => m.module === "MMM-HomeAssistantDisplay" && m.config && (m.config.laundry || m.config.makeupAir || m.config.printer || m.config.dishwasher));
 	if (entries.length === 0) {
-		console.log("No MMM-HomeAssistantDisplay entry with `laundry`, `makeupAir` or `printer` set was found in that config.");
+		console.log("No MMM-HomeAssistantDisplay entry with `laundry`, `makeupAir`, `printer` or `dishwasher` set was found in that config.");
 		return;
 	}
 	for (const [i, entry] of entries.entries()) {

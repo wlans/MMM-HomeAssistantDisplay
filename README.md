@@ -346,9 +346,11 @@ If an appliance shows the wrong state, run `node laundry/debug.js` from the modu
 
 Sections now update in place: a section whose rendered template has not changed is left alone, and a changed one replaces only its own markup. This keeps CSS animations in other sections from restarting on every state change.
 
-#### Animated Make-Up Air and 3D Printer
+#### Animated Make-Up Air, 3D Printer and Dishwasher
 
-Set `makeupAir: true` and/or `printer: true` to show an animated make-up air vent (open or closed) and an OctoPrint 3D printer (over MQTT, with the HomeAssistant Discovery plugin) whose part grows with the print progress. The nozzle and bed glow when hot, and the printer's screen shows their temperatures (nozzle, then bed) in °C. Use them in their own entry, or add them to the `laundry` entry. As with `laundry`, any `sections` in the same entry are ignored.
+Set `makeupAir: true`, `printer: true` and/or `dishwasher: true` to show an animated make-up air vent (open or closed) and an OctoPrint 3D printer (over MQTT, with the HomeAssistant Discovery plugin) whose part grows with the print progress. The nozzle and bed glow when hot, and the printer's screen shows their temperatures (nozzle, then bed) in °C. The dishwasher shows whether it is running, heating or open, the time left, and low rinse aid.
+
+Use them in their own entry, or add them to the `laundry` entry, where the dishwasher stands beside the washer and dryer with its text underneath. As with `laundry`, any `sections` in the same entry are ignored.
 
 ```javascript
 {
@@ -359,7 +361,8 @@ Set `makeupAir: true` and/or `printer: true` to show an animated make-up air ven
         token: "YOUR_LONG_LIVED_TOKEN",
         title: "Home",
         makeupAir: true,
-        printer: true
+        printer: true,
+        dishwasher: true
     }
 }
 ```
@@ -384,8 +387,22 @@ printer: {
     nozzleTarget: "sensor.octoprint_tool_0_target",
     bed: "sensor.octoprint_bed_temperature",
     bedTarget: "sensor.octoprint_bed_target"
+},
+dishwasher: {
+    label: "Dishwasher",
+    hideWhenOff: false,
+    power: "sensor.dishwasher_outlets_power_minute_average",
+    runWatts: 15,      // running above this
+    idleWatts: 2,      // off at or below this; in between, no change
+    heatWatts: 400,    // shown as heating from this
+    // Midea
+    timeRemaining: "sensor.kitchen_dishwasher_time_remaining",   // finish timestamp
+    door: "binary_sensor.kitchen_dishwasher_opening",
+    rinseAid: "binary_sensor.kitchen_dishwasher_rinse_aid"
 }
 ```
+
+The dishwasher needs a power sensor, because Home Assistant's Midea integration has no running status for dishwashers and reports a finish time even when idle. If other outlets share the circuit, anything on them drawing more than `runWatts` also shows as running.
 
 ### License
 The MIT License (MIT)
