@@ -81,13 +81,21 @@
 .pr-tip { opacity: 0; }
 .pr-screen { fill: #2b2e31; }
 .pr-nozzle-heat, .pr-bed-heat { opacity: 0; transition: opacity 2s; }
+.pr-wave { opacity: 0; }
 
 @keyframes pr-head { from { transform: translateX(-17px); } to { transform: translateX(17px); } }
 @keyframes pr-spin { to { transform: rotate(360deg); } }
+@keyframes pr-wave {
+	0% { opacity: 0; transform: translateY(4px); }
+	45% { opacity: 0.45; }
+	100% { opacity: 0; transform: translateY(-12px); }
+}
 @keyframes pr-pulse { 50% { opacity: 0.4; } }
 
 .ha-visual-printer.is-printing .pr-head { animation: pr-head 1.4s ease-in-out infinite alternate; }
-.ha-visual-printer.is-printing .pr-spool { animation: pr-spin 9s linear infinite; }
+/* Like a hotend fan: on while printing or while the nozzle is hot. */
+.ha-visual-printer.is-printing .pr-fan,
+.ha-visual-printer.is-nozzle-hot .pr-fan { animation: pr-spin 1.2s linear infinite; }
 .ha-visual-printer.is-printing .pr-tip { opacity: 1; }
 .ha-visual-printer.is-printing .pr-screen,
 .ha-visual-printer.is-ready .pr-screen { fill: #9fd8ff; }
@@ -95,11 +103,14 @@
 .ha-visual-printer.is-paused .pr-screen { fill: #f2c46d; animation: pr-pulse 1.8s ease-in-out infinite; }
 .ha-visual-printer.is-error .pr-screen { fill: #f07070; animation: pr-pulse 1.8s ease-in-out infinite; }
 
-.ha-visual-printer.is-nozzle-hot .pr-nozzle-heat { opacity: 0.75; }
-.ha-visual-printer.is-bed-hot .pr-bed-heat { opacity: 0.45; }
+.ha-visual-printer.is-nozzle-hot .pr-nozzle-heat { opacity: 1; }
+.ha-visual-printer.is-bed-hot .pr-bed-heat { opacity: 0.8; }
 .ha-visual-printer.is-heating .pr-screen { fill: #ff9a5c; }
-.ha-visual-printer.is-heating.is-nozzle-hot .pr-nozzle-heat,
-.ha-visual-printer.is-heating.is-bed-hot .pr-bed-heat { animation: pr-pulse 1.8s ease-in-out infinite; }
+.ha-visual-printer.is-heating.is-nozzle-hot .pr-nozzle-heat { animation: pr-pulse 2.4s ease-in-out infinite; }
+/* Heat shimmer rising off the bed, only while it warms up. */
+.ha-visual-printer.is-heating.is-bed-hot .pr-wave { animation: pr-wave 3s ease-in-out infinite; }
+.ha-visual-printer.is-heating.is-bed-hot .pr-wave:nth-child(2) { animation-delay: -1s; }
+.ha-visual-printer.is-heating.is-bed-hot .pr-wave:nth-child(3) { animation-delay: -2s; }
 
 /* Not printing: park the gantry clear of the bed. */
 .ha-visual-printer:not(.is-printing, .is-paused) .pr-gantry { transform: translateY(-44px); }

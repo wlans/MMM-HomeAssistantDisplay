@@ -392,7 +392,7 @@ function laundrySections (options) {
 			displayTemplate: `${laundryDryerJinja(cfg)}
 {%- if not hidden -%}<div class="laundry-info">
 {%- if s == 'running' -%}<div class="laundry-title">Drying</div><div class="laundry-sub">Running</div>
-{%- elif s == 'unavailable' -%}<div class="laundry-title is-dim">Dryer</div><div class="laundry-sub">No data</div>
+{%- elif s == 'unavailable' -%}<div class="laundry-title is-dim">Off</div><div class="laundry-sub">Sensor offline</div>
 {%- else -%}<div class="laundry-title is-dim">Off</div><div class="laundry-sub">Idle</div>
 {%- endif -%}</div>{%- endif -%}`
 		}

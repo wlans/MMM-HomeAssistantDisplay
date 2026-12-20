@@ -74,18 +74,22 @@ ${slats}
 }
 
 function printerSvg () {
-	const layers = [-5, -10, -15, -20, -25, -30, -35].map((y) => `M-19 ${y} H19`).join(" ");
-	const spokes = [0, 72, 144, 216, 288].map((a) => `<path d="M0 -5 L3.5 -11 H-3.5 Z" transform="rotate(${a})"/>`).join("");
-	return `<svg viewBox="0 0 156 136" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+	const layers = `${[-5, -10, -15, -20, -25, -30].map((y) => `M-19 ${y} H19`).join(" ")} M-15.5 -35 H15.5`;
+	const blades = [0, 60, 120, 180, 240, 300].map((a) => `<path d="M2 -3 C1 -8 4 -13 9 -11.5 C10 -7 7 -3 3 -1 Z" transform="rotate(${a}) scale(.8)"/>`).join("");
+	return `<svg viewBox="6 17 138 117" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <defs>
 	<linearGradient id="pr-steel" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#d5d8db"/><stop offset="1" stop-color="#85888c"/></linearGradient>
 	<linearGradient id="pr-base" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#8d9094"/><stop offset="1" stop-color="#56595d"/></linearGradient>
+	<linearGradient id="pr-hot" x1="0" x2="0" y1="0" y2="1"><stop offset=".35" stop-color="#ff7a33" stop-opacity="0"/><stop offset="1" stop-color="#ff7a33"/></linearGradient>
+	<radialGradient id="pr-halo"><stop offset="0" stop-color="#ffa45c" stop-opacity=".55"/><stop offset="1" stop-color="#ffa45c" stop-opacity="0"/></radialGradient>
+	<linearGradient id="pr-edge" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#ffab6b" stop-opacity="0"/><stop offset=".25" stop-color="#ffab6b"/><stop offset=".75" stop-color="#ffab6b"/><stop offset="1" stop-color="#ffab6b" stop-opacity="0"/></linearGradient>
 	<clipPath id="pr-done"><rect class="pr-reveal" x="-24" y="-40" width="48" height="40"/></clipPath>
 </defs>
 <path d="M22 114 V26 H126 V114" fill="none" stroke="#a6a9ad" stroke-width="5"/>
 <rect x="19.5" y="23.5" width="109" height="6" rx="1" fill="#dcdee1"/>
 <path d="M30 104 H118 L128 114 H20 Z" fill="url(#pr-steel)"/>
-<path class="pr-bed-heat" d="M30 104 H118 L128 114 H20 Z" fill="#ff7a3c"/>
+<rect class="pr-bed-heat" x="22" y="112.4" width="104" height="1.6" fill="url(#pr-edge)"/>
+<g fill="none" stroke="#ffc9a3" stroke-width="1.3" stroke-linecap="round">${[48, 74, 100].map((x) => `<path class="pr-wave" d="M${x} 101 q-3 -3 0 -6 t0 -6 t0 -6"/>`).join("")}</g>
 <g transform="translate(74 104)"><g clip-path="url(#pr-done)">
 	<path d="M-19 0 V-30 L-12 -40 H12 L19 -30 V0 Z" fill="#86b3c4"/>
 	<path d="${layers}" stroke="#4f7d8f" stroke-width="1"/>
@@ -94,19 +98,21 @@ function printerSvg () {
 <g class="pr-gantry">
 	<path d="M24 80 H124" stroke="#b9bcc0" stroke-width="3"/>
 	<g class="pr-head"><g transform="translate(74 80)">
-		<rect x="-10" y="-10" width="20" height="20" rx="2.5" fill="#9b9ea2" stroke="#d5d8db" stroke-width="1"/>
-		<circle r="5" fill="#26292c"/><circle r="1.6" fill="#8d9094"/>
-		<path d="M-5 10 H5 L1.5 22 H-1.5 Z" fill="#c9a26a"/>
-		<path class="pr-nozzle-heat" d="M-5 10 H5 L1.5 22 H-1.5 Z" fill="#ff5a2c"/>
-		<circle class="pr-tip" cy="22" r="2.2" fill="#ffb27d"/>
+		<rect x="-17" y="-8" width="34" height="14" rx="2" fill="#8d9094" stroke="#d5d8db" stroke-width="1"/>
+		<path d="M-14.5 8.5 H14.5 M-14.5 11 H14.5 M-14.5 13.5 H14.5" stroke="#b9bcc0" stroke-width="1.3"/>
+		<g transform="translate(0 1.5)">
+			<rect x="-12" y="-12" width="24" height="24" rx="2.5" fill="#2b2e31" stroke="#c4c7ca" stroke-width="1.2"/>
+			<circle r="10.4" fill="#101214"/>
+			<g class="pr-fan" fill="#a6a9ad">${blades}<circle r="3.6" fill="#d5d8db"/></g>
+		</g>
+		<rect x="-11" y="14.5" width="22" height="4.5" rx=".8" fill="#b08a56"/>
+		<path d="M-3.5 19 H3.5 L.9 22 H-.9 Z" fill="#d9b478"/>
+		<g class="pr-nozzle-heat"><ellipse cy="19" rx="15" ry="7" fill="url(#pr-halo)"/><rect x="-11" y="14.5" width="22" height="4.5" rx=".8" fill="url(#pr-hot)"/><path d="M-3.5 19 H3.5 L.9 22 H-.9 Z" fill="#ff8a45"/></g>
+		<circle class="pr-tip" cy="22" r="1.1" fill="#ffd2ad"/>
 	</g></g>
 </g>
 <rect x="12" y="114" width="126" height="17" rx="3" fill="url(#pr-base)"/>
 <rect class="pr-screen" x="108" y="118.5" width="20" height="8" rx="1.5"/>
-<g transform="translate(134 22)">
-	<circle r="17" fill="#3a3e42" stroke="#a6a9ad" stroke-width="2.5"/>
-	<g class="pr-spool" fill="#86b3c4">${spokes}<circle r="3" fill="#d5d8db"/></g>
-</g>
 </svg>`;
 }
 
