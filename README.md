@@ -352,7 +352,7 @@ Sections now update in place: a section whose rendered template has not changed 
 
 #### Animated Make-Up Air, 3D Printer and Dishwasher
 
-Set `makeupAir: true`, `printer: true` and/or `dishwasher: true` to show an animated make-up air vent (open or closed) and an OctoPrint 3D printer (over MQTT, with the HomeAssistant Discovery plugin) whose part grows with the print progress. The nozzle and bed glow when hot, and the printer's screen shows their temperatures (nozzle, then bed) in °C. The dishwasher shows its stage (pre-wash, washing, rinsing, drying, finished), program, time left, door, and low rinse aid. A door that opens during the drying stage is the dishwasher opening itself, so it keeps showing the drying, with the door ajar and steam escaping.
+Set `makeupAir: true`, `printer: true` and/or `dishwasher: true` to show an animated make-up air vent (open or closed) and an OctoPrint 3D printer (over MQTT, with the HomeAssistant Discovery plugin) whose part grows with the print progress. The nozzle and bed glow when hot, and the printer's screen shows their temperatures (nozzle, then bed) in °C. The dishwasher shows its stage (pre-wash, washing, rinsing, drying, finished), program, time left, door, and low rinse aid. A door that opens during the drying stage is the dishwasher opening itself, shown as "Auto Open" with the door ajar and steam escaping. It stays "Auto Open" after the cycle ends, until the door is shut.
 
 Use them in their own entry, or add them to the `laundry` entry, where the dishwasher stands beside the washer and dryer with its text underneath. As with `laundry`, any `sections` in the same entry are ignored.
 

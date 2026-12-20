@@ -189,15 +189,15 @@
 .ha-visual-dishwasher:is(.is-heating, .is-drying) g:nth-of-type(3n) > .dw-steam { animation-delay: -3s; }
 .ha-visual-dishwasher.is-open .dw-open { display: inline; }
 .ha-visual-dishwasher.is-open .dw-shut { display: none; }
-/* Open while drying: it opened itself, so only ajar, letting the steam out. */
-.ha-visual-dishwasher.is-drying.is-open .ha-visual-art svg { overflow: visible; }
-.ha-visual-dishwasher.is-drying.is-open .dw-open { display: none; }
-.ha-visual-dishwasher.is-drying.is-open .dw-ajar { opacity: 1; }
-.ha-visual-dishwasher.is-drying.is-open .dw-door { transform: none; transition: transform 3s ease-out; }
-.ha-visual-dishwasher.is-drying.is-open .dw-gap { opacity: 0.22; transition: opacity 3s; }
-.ha-visual-dishwasher.is-drying.is-open .dw-escape { animation: dw-escape 5s linear 1.5s infinite; }
-.ha-visual-dishwasher.is-drying.is-open g:nth-of-type(2n) > .dw-escape { animation-delay: 3.5s; }
-.ha-visual-dishwasher.is-drying.is-open g:nth-of-type(3n) > .dw-escape { animation-delay: 5s; }
+/* It opened itself, so only ajar, letting the steam out while it dries. */
+.ha-visual-dishwasher.is-auto .ha-visual-art svg { overflow: visible; }
+.ha-visual-dishwasher.is-auto .dw-open { display: none; }
+.ha-visual-dishwasher.is-auto .dw-ajar { opacity: 1; }
+.ha-visual-dishwasher.is-auto .dw-door { transform: none; transition: transform 3s ease-out; }
+.ha-visual-dishwasher.is-auto .dw-gap { opacity: 0.22; transition: opacity 3s; }
+.ha-visual-dishwasher.is-drying.is-auto .dw-escape { animation: dw-escape 5s linear 1.5s infinite; }
+.ha-visual-dishwasher.is-drying.is-auto g:nth-of-type(2n) > .dw-escape { animation-delay: 3.5s; }
+.ha-visual-dishwasher.is-drying.is-auto g:nth-of-type(3n) > .dw-escape { animation-delay: 5s; }
 
 .ha-visual.is-off .ha-visual-art,
 .ha-visual.is-unavailable .ha-visual-art { opacity: 0.7; }

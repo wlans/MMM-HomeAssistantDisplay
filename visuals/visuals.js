@@ -322,6 +322,7 @@ function dishwasherSection (options) {
 	const c = { ...DISHWASHER, ...(typeof options === "object" ? options : {}) };
 	const st = (id) => (id ? `states('${id}')` : "'unknown'");
 	const on = (id) => (id ? `is_state('${id}', 'on')` : "false");
+	const changed = (id) => `as_timestamp(states['${id}'].last_changed, 0)`;
 	return {
 		class: "ha-visual-section ha-dishwasher-section",
 		visual: "dishwasher",
@@ -347,6 +348,14 @@ function dishwasherSection (options) {
 {%- elif rs == 'delay' -%}{%- set s = 'delayed' -%}
 {%- else -%}{%- set s = 'off' -%}
 {%- endif -%}
+{#- It opened its own door, and stays that way until the door is shut: open
+    while drying, or since before the cycle ended (a 2 minute margin, in case
+    it opens just as it ends) or before it switched off. -#}
+{%- set auto = false -%}
+{%- if door and s == 'drying' -%}{%- set auto = true -%}
+${c.door && c.progress ? `{%- elif door and stage == 'complete' and s in ['finished', 'open'] -%}{%- set auto = ${changed(c.door)} <= ${changed(c.progress)} + 120 -%}` : ""}
+${c.door && c.status ? `{%- elif door and rs == 'power_off' -%}{%- set auto = ${changed(c.door)} <= ${changed(c.status)} -%}` : ""}
+{%- endif -%}
 {%- set heat = s in ['running', 'drying'] and w >= ${Number(c.heatWatts)} -%}
 {%- set tl = ${st(c.delayRemaining)} if s == 'delayed' else (${st(c.timeRemaining)} if s in ['running', 'drying', 'paused'] else '') -%}
 {%- if tl is match('^[0-9]{4}-[0-9]{2}-[0-9]{2}') -%}
@@ -360,15 +369,16 @@ function dishwasherSection (options) {
 {%- set names = ${JSON.stringify(c.modeNames || {})} -%}
 {%- set mode = '' if mode in missing + ['neutral_gear', '0'] else names[mode] if mode in names else mode | replace('_wash', '') | replace('_', ' ') | capitalize -%}
 {%- if not (${c.hideWhenOff ? "true" : "false"} and s == 'off') -%}
-{{ s }}{{ ' heating' if heat else '' }}{{ ' open' if door and s != 'open' else '' }}{{ ' hold' if hold else '' }}|0|{{ 'Err' if s == 'error' else ('End' if s == 'finished' else ('%d:%02d' % (mins // 60, mins % 60) if mins > 0 else '')) }}|<div class="ha-visual-label">${c.label}</div>
-{%- if s == 'running' and rs not in missing -%}{%- set title = {'pre_wash': 'Pre-wash', 'wash': 'Washing', 'rinse': 'Rinsing'}.get(stage, 'Running') -%}
+{{ s }}{{ ' heating' if heat else '' }}{{ ' open' if door and s != 'open' else '' }}{{ ' auto' if auto else '' }}{{ ' hold' if hold else '' }}|0|{{ 'Err' if s == 'error' else ('End' if s == 'finished' else ('%d:%02d' % (mins // 60, mins % 60) if mins > 0 else '')) }}|<div class="ha-visual-label">${c.label}</div>
+{%- if auto -%}{%- set title = 'Auto Open' -%}
+{%- elif s == 'running' and rs not in missing -%}{%- set title = {'pre_wash': 'Pre-wash', 'wash': 'Washing', 'rinse': 'Rinsing'}.get(stage, 'Running') -%}
 {%- else -%}{%- set title = {'open': 'Door open', 'delayed': 'Delayed'}.get(s, s | capitalize) -%}{%- endif -%}
 <div class="ha-visual-value">{{ title }}</div>
-{%- if s == 'drying' and door -%}<div class="ha-visual-note">Door opened to dry</div>
+{%- if auto and s == 'drying' -%}<div class="ha-visual-note">Drying</div>
 {%- elif s in ['running', 'drying', 'paused'] and mode and rs not in missing -%}<div class="ha-visual-note">{{ mode | e }}</div>{%- endif -%}
 {%- if mins > 0 and s == 'delayed' -%}<div class="ha-visual-sub">Starts {{ at }}</div>
 {%- elif mins > 0 -%}<div class="ha-visual-sub">{{ left }} remaining</div>{%- if s != 'paused' -%}<div class="ha-visual-note">Done {{ at }}</div>{%- endif -%}
-{%- elif s == 'finished' -%}<div class="ha-visual-sub">Dishes ready</div>
+{%- elif s == 'finished' or auto -%}<div class="ha-visual-sub">Dishes ready</div>
 {%- elif s == 'error' -%}<div class="ha-visual-sub">Check dishwasher</div>{%- endif -%}
 {%- if ${on(c.rinseAid)} -%}<div class="ha-visual-note">Rinse aid low</div>{%- endif -%}
 {%- endif -%}`
