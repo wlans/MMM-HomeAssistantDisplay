@@ -328,8 +328,12 @@ function dishwasherSection (options) {
 		visual: "dishwasher",
 		triggerEntities: ["status", "progress", "runState", "mode", "timeRemaining", "delayRemaining", "errorCode", "door", "rinseAid", "power"].map((k) => c[k]).filter(Boolean),
 		refreshTimer: 60,
+		// The module works out when the last cycle finished from this.
+		run: c.progress ? { entity: c.progress, working: ["pre_wash", "wash", "rinse", "dry"], done: ["dry", "complete"] } : undefined,
 		displayTemplate: `
 {%- set missing = ['unknown', 'unavailable', 'none', ''] -%}
+{%- set ended = run_end if run_end is defined else none -%}
+{%- if ended and (now() - ended).total_seconds() >= 43200 -%}{%- set ended = none -%}{%- endif -%}
 {%- set rs = ${st(c.status)} | lower -%}
 {%- set stage = ${st(c.progress)} | lower -%}
 {%- set w = ${st(c.power)} | float(0) -%}
@@ -354,7 +358,7 @@ function dishwasherSection (options) {
 {%- set auto = false -%}
 {%- if door and s == 'drying' -%}{%- set auto = true -%}
 ${c.door && c.progress ? `{%- elif door and stage == 'complete' and s in ['finished', 'open'] -%}{%- set auto = ${changed(c.door)} <= ${changed(c.progress)} + 120 -%}` : ""}
-${c.door && c.status ? `{%- elif door and rs == 'power_off' -%}{%- set auto = ${changed(c.door)} <= ${changed(c.status)} -%}` : ""}
+${c.door && c.status ? `{%- elif door and rs == 'power_off' -%}{%- set auto = ${changed(c.door)} <= (as_timestamp(ended) + 120 if ended else ${changed(c.status)}) -%}` : ""}
 {%- endif -%}
 {%- set heat = s in ['running', 'drying'] and w >= ${Number(c.heatWatts)} -%}
 {%- set tl = ${st(c.delayRemaining)} if s == 'delayed' else (${st(c.timeRemaining)} if s in ['running', 'drying', 'paused'] else '') -%}
@@ -380,6 +384,13 @@ ${c.door && c.status ? `{%- elif door and rs == 'power_off' -%}{%- set auto = ${
 {%- elif mins > 0 -%}<div class="ha-visual-sub">{{ left }} remaining</div>{%- if s != 'paused' -%}<div class="ha-visual-note">Done {{ at }}</div>{%- endif -%}
 {%- elif s == 'finished' or auto -%}<div class="ha-visual-sub">Dishes ready</div>
 {%- elif s == 'error' -%}<div class="ha-visual-sub">Check dishwasher</div>{%- endif -%}
+{%- if ended and (s in ['finished', 'off'] or auto and s != 'drying') -%}
+	{%- set ago = ((now() - ended).total_seconds() / 60) | int -%}
+	{%- set ago = 'just now' if ago < 1 else ((ago ~ ' min') if ago < 60 else ((ago // 60) ~ ' h')) ~ ' ago' -%}
+	{%- set ended_at = as_local(ended).strftime('%-I:%M %p') -%}
+	{%- if s == 'off' -%}<div class="ha-visual-sub">Finished {{ ended_at }}</div><div class="ha-visual-note">{{ ago }}</div>
+	{%- else -%}<div class="ha-visual-note">{{ ended_at }} · {{ ago }}</div>{%- endif -%}
+{%- endif -%}
 {%- if ${on(c.rinseAid)} -%}<div class="ha-visual-note">Rinse aid low</div>{%- endif -%}
 {%- endif -%}`
 	};

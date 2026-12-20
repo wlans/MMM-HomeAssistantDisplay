@@ -1,4 +1,9 @@
-/* Works out when an appliance that only reports power last started and stopped.
+/* Works out when an appliance last started and stopped, from one sensor:
+ *
+ *   { entity, threshold }      power; runs while whole watts > threshold
+ *   { entity, working, done }  stage; runs while it is one of `working`. The run
+ *                              counts as finished, not cancelled, if its last
+ *                              stage or the one after it is in `done`.
  *
  * Loads the sensor's last 24 hours from Home Assistant once, so a mirror
  * restart loses nothing, then follows its live state changes.
@@ -11,40 +16,52 @@ const MAX_PAUSE = 5 * MINUTE;
 const MIN_RUN = 3 * MINUTE;
 const RETRY = MINUTE;
 
-// The latest run in samples [{ time, watts }], oldest first, as
-// { start, end } in ms; end is null while running. Null without a run.
-function latestRun(samples, threshold) {
+// The latest run in samples [{ time, on, state }], oldest first, as
+// { start, end, last, next }: ms, with end null while running, and the states
+// just before and after the end. Null without a run.
+function latestRun(samples, maxPause) {
 	const runs = [];
-	for (const { time, watts } of samples) {
+	for (const { time, on, state } of samples) {
 		const run = runs[runs.length - 1];
-		if (Math.trunc(watts) > threshold) {
-			if (run && run.end !== null && time - run.end <= MAX_PAUSE) {
+		if (on) {
+			if (run && run.end !== null && time - run.end <= maxPause) {
 				run.end = null;
 			} else if (!run || run.end !== null) {
 				runs.push({ start: time, end: null });
 			}
+			runs[runs.length - 1].last = state;
 		} else if (run && run.end === null) {
 			run.end = time;
+			run.next = state;
 		}
 	}
 	return runs.reverse().find((r) => r.end === null || r.end - r.start >= MIN_RUN) || null;
 }
 
 class RunTracker {
-	constructor(hass, entity, threshold) {
+	constructor(hass, options) {
 		this.hass = hass;
-		this.entity = entity;
-		this.threshold = Number(threshold) || 0;
+		this.entity = options.entity;
+		this.threshold = Number(options.threshold) || 0;
+		this.working = options.working;
+		this.done = options.done;
 		this.samples = [];
 		this.loading = null;
 	}
 
 	// Add a Home Assistant state. Unknown and unavailable are skipped.
-	add(state) {
-		const time = state ? Date.parse(state.last_changed) : NaN;
-		const watts = state ? parseFloat(state.state) : NaN;
-		if (!Number.isNaN(time) && !Number.isNaN(watts)) {
-			this.samples.push({ time, watts });
+	add(entry) {
+		const time = entry ? Date.parse(entry.last_changed) : NaN;
+		if (Number.isNaN(time)) {
+			return;
+		}
+		const state = String(entry.state).toLowerCase();
+		if (this.working) {
+			if (!["unknown", "unavailable", "none", ""].includes(state)) {
+				this.samples.push({ time, on: this.working.includes(state), state });
+			}
+		} else if (!Number.isNaN(parseFloat(state))) {
+			this.samples.push({ time, on: Math.trunc(parseFloat(state)) > this.threshold, state });
 		}
 	}
 
@@ -73,13 +90,14 @@ class RunTracker {
 		await this.loading;
 		const oldest = Date.now() - WINDOW;
 		this.samples = this.samples.filter((s) => s.time >= oldest).sort((a, b) => a.time - b.time);
-		return latestRun(this.samples, this.threshold);
+		return latestRun(this.samples, this.working ? 0 : MAX_PAUSE);
 	}
 
 	// Jinja that sets run_start and run_end (none while running).
 	async jinja() {
 		const run = await this.latest();
-		if (!run) {
+		const cancelled = run && run.end !== null && this.done && !this.done.includes(run.last) && !this.done.includes(run.next);
+		if (!run || cancelled) {
 			return "";
 		}
 		const date = (ms) => ms === null ? "none" : `as_datetime('${new Date(ms).toISOString()}')`;
@@ -87,4 +105,4 @@ class RunTracker {
 	}
 }
 
-module.exports = { RunTracker, latestRun };
+module.exports = { RunTracker };

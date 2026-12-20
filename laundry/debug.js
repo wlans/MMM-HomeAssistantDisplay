@@ -75,7 +75,7 @@ async function debugEntry (entry, index) {
 		try {
 			let run = "";
 			if (s.run) {
-				run = await new RunTracker(hass, s.run.entity, s.run.threshold).jinja().catch((err) => {
+				run = await new RunTracker(hass, s.run).jinja().catch((err) => {
 					console.log(`  ${s.class}: NO RUN TIMES: ${err.message}`);
 					return "";
 				});

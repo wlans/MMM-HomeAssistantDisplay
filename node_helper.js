@@ -107,16 +107,16 @@ async function evaluateTemplate(payload) {
 	}
 }
 
-// For a section with `run: { entity, threshold }`: Jinja giving its template the
+// For a section with `run` (see helpers/RunTracker.js): Jinja giving its template the
 // start and end of the appliance's latest run. Empty if they are not known.
 async function runJinja({ identifier, run }) {
 	if (!run || !run.entity) {
 		return "";
 	}
 	const connection = this.connections[identifier];
-	const key = JSON.stringify([run.entity, run.threshold]);
+	const key = JSON.stringify(run);
 	if (!connection.runs[key]) {
-		connection.runs[key] = new RunTracker(connection.hass, run.entity, run.threshold);
+		connection.runs[key] = new RunTracker(connection.hass, run);
 	}
 	try {
 		return await connection.runs[key].jinja();
