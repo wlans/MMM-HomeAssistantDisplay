@@ -2,7 +2,7 @@
  *
  * Loaded by the module when its config has `makeupAir` or `printer` set to
  * true (or an options object). Home Assistant renders one short line per
- * display, "state|progress|text html"; the drawing itself is built here once
+ * display, "state|progress|screen text|html"; the drawing itself is built here once
  * and only gets a new `is-<state>` class and `--p` progress value, so its
  * animation is never restarted by a sensor update.
  */
@@ -112,7 +112,9 @@ function printerSvg () {
 	</g></g>
 </g>
 <rect x="12" y="114" width="126" height="17" rx="3" fill="url(#pr-base)"/>
-<rect class="pr-screen" x="108" y="118.5" width="20" height="8" rx="1.5"/>
+<circle class="pr-led" cx="22" cy="122.5" r="2.4"/>
+<rect x="74" y="116" width="58" height="13" rx="2" fill="#0b151b" stroke="#3c4044" stroke-width=".8"/>
+<text class="pr-lcd" x="103" y="126" text-anchor="middle" font-size="10" font-family="Helvetica Neue, Arial, sans-serif"></text>
 </svg>`;
 }
 
@@ -128,20 +130,22 @@ function haVisualSvg (kind) {
 	return HA_VISUALS[kind]().replace(/(id="|url\(#)([\w-]+)/g, `$1$2-${n}`);
 }
 
-// "state|progress|html" -> parts. `state` can be several words, such as
+// "state|progress|screen|html" -> parts. `state` can be several words, such as
 // "printing nozzle-hot bed-hot"; each becomes an is-<word> class.
 function haVisualParse (render) {
-	const [state, progress, ...html] = String(render).split("|");
+	const [state, progress, lcd, ...html] = String(render).split("|");
 	return {
 		classes: (state.toLowerCase().match(/[a-z-]+/g) || ["unavailable"]).map((w) => `is-${w}`).join(" "),
 		p: Math.min(1, Math.max(0, (parseFloat(progress) || 0) / 100)),
+		// Text for the appliance's own screen, if it has one.
+		lcd: (lcd || "").replace(/[<>&]/g, "").trim(),
 		html: html.join("|").trim()
 	};
 }
 
 function haVisualHtml (kind, render) {
 	const v = haVisualParse(render);
-	return `<div class="ha-visual ha-visual-${kind} ${v.classes}" style="--p: ${v.p}"><div class="ha-visual-art">${haVisualSvg(kind)}</div><div class="ha-visual-info">${v.html}</div></div>`;
+	return `<div class="ha-visual ha-visual-${kind} ${v.classes}" style="--p: ${v.p}"><div class="ha-visual-art">${haVisualSvg(kind).replace("></text>", `>${v.lcd}</text>`)}</div><div class="ha-visual-info">${v.html}</div></div>`;
 }
 
 // Update a display that is already on screen without touching its drawing.
@@ -157,6 +161,10 @@ function haVisualUpdate (el, kind, render) {
 		root.className = cls;
 	}
 	root.style.setProperty("--p", v.p);
+	const lcd = root.querySelector(".pr-lcd");
+	if (lcd) {
+		lcd.textContent = v.lcd;
+	}
 	root.querySelector(".ha-visual-info").innerHTML = v.html;
 }
 
@@ -171,7 +179,7 @@ function makeupAirSection (options) {
 		displayTemplate: `
 {%- set v = states('${c.entity}') | lower -%}
 {%- set s = 'unavailable' if v in ['unknown', 'unavailable'] else ('open' if v == '${String(c.openState).toLowerCase()}' else 'closed') -%}
-{{ s }}|0|<div class="ha-visual-label">${c.label}</div><div class="ha-visual-value">{{ 'No data' if s == 'unavailable' else s | title }}</div>`
+{{ s }}|0||<div class="ha-visual-label">${c.label}</div><div class="ha-visual-value">{{ 'No data' if s == 'unavailable' else s | title }}</div>`
 	};
 }
 
@@ -226,6 +234,7 @@ ${temp("nz", c.nozzle, c.fallbackNozzle)}${temp("nzt", c.nozzleTarget, c.fallbac
 {%- set temps = [] -%}
 {%- if live and nz >= 0 and (nz_hot or nzt > 0) -%}{%- set temps = temps + ['Nozzle ' ~ (nz | round(0) | int) ~ ('/' ~ (nzt | round(0) | int) if nz_up else '') ~ '°'] -%}{%- endif -%}
 {%- if live and bd >= 0 and (bd_hot or bdt > 0) -%}{%- set temps = temps + ['Bed ' ~ (bd | round(0) | int) ~ ('/' ~ (bdt | round(0) | int) if bd_up else '') ~ '°'] -%}{%- endif -%}
+{%- set lcd = ([(nz | round(0) | int) ~ '°'] if live and nz >= 0 else []) + ([(bd | round(0) | int) ~ '°'] if live and bd >= 0 else []) -%}
 {%- set secs = 0 -%}
 {%- if tl is match('^[0-9]{4}-[0-9]{2}-[0-9]{2}') -%}
 	{%- set end_dt = as_datetime(tl) -%}
@@ -235,7 +244,7 @@ ${temp("nz", c.nozzle, c.fallbackNozzle)}${temp("nzt", c.nozzleTarget, c.fallbac
 {%- set mins = (secs / 60) | round(0, 'ceil') | int -%}
 {%- set busy = s in ['printing', 'paused'] -%}
 {%- if not (${c.hideWhenOff ? "true" : "false"} and s in ['off', 'unavailable']) -%}
-{{ s }}{{ ' nozzle-hot' if nz_hot or nz_up else '' }}{{ ' bed-hot' if bd_hot or bd_up else '' }}|{{ 100 if s == 'finished' else (pct if busy else 0) }}|<div class="ha-visual-label">${c.label}</div>
+{{ s }}{{ ' nozzle-hot' if nz_hot or nz_up else '' }}{{ ' bed-hot' if bd_hot or bd_up else '' }}|{{ 100 if s == 'finished' else (pct if busy else 0) }}|{{ lcd | join(' · ') }}|<div class="ha-visual-label">${c.label}</div>
 {%- if busy -%}<div class="ha-visual-value">{{ pct }}%</div>
 {%- if file -%}<div class="ha-visual-file">{{ file | e }}</div>{%- endif -%}
 {%- if mins > 0 -%}<div class="ha-visual-sub">{{ (mins // 60) ~ 'h ' if mins >= 60 else '' }}{{ mins % 60 }}m remaining</div>{%- endif -%}

@@ -348,7 +348,7 @@ Sections now update in place: a section whose rendered template has not changed 
 
 #### Animated Make-Up Air and 3D Printer
 
-Set `makeupAir: true` and/or `printer: true` to show an animated make-up air vent (open or closed) and an OctoPrint 3D printer whose part grows with the print progress. The nozzle and bed glow when hot, and temperatures are shown in °C. Use them in their own entry, or add them to the `laundry` entry. As with `laundry`, any `sections` in the same entry are ignored.
+Set `makeupAir: true` and/or `printer: true` to show an animated make-up air vent (open or closed) and an OctoPrint 3D printer whose part grows with the print progress. The nozzle and bed glow when hot, and the printer's screen shows their temperatures (nozzle, then bed) in °C. Use them in their own entry, or add them to the `laundry` entry. As with `laundry`, any `sections` in the same entry are ignored.
 
 ```javascript
 {

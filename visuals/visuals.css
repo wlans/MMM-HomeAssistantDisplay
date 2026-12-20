@@ -79,7 +79,8 @@
 .pr-reveal { transform: scaleY(var(--p)); transition: transform 1s linear; }
 .pr-gantry { transform: translateY(calc(var(--p) * -40px)); transition: transform 1s linear; }
 .pr-tip { opacity: 0; }
-.pr-screen { fill: #2b2e31; }
+.pr-led { fill: #2b2e31; }
+.pr-lcd { fill: #9fd8ff; }
 .pr-nozzle-heat, .pr-bed-heat { opacity: 0; transition: opacity 2s; }
 .pr-wave { opacity: 0; }
 
@@ -97,15 +98,15 @@
 .ha-visual-printer.is-printing .pr-fan,
 .ha-visual-printer.is-nozzle-hot .pr-fan { animation: pr-spin 1.2s linear infinite; }
 .ha-visual-printer.is-printing .pr-tip { opacity: 1; }
-.ha-visual-printer.is-printing .pr-screen,
-.ha-visual-printer.is-ready .pr-screen { fill: #9fd8ff; }
-.ha-visual-printer.is-finished .pr-screen { fill: #6fdc8c; }
-.ha-visual-printer.is-paused .pr-screen { fill: #f2c46d; animation: pr-pulse 1.8s ease-in-out infinite; }
-.ha-visual-printer.is-error .pr-screen { fill: #f07070; animation: pr-pulse 1.8s ease-in-out infinite; }
+.ha-visual-printer.is-printing .pr-led,
+.ha-visual-printer.is-ready .pr-led { fill: #9fd8ff; }
+.ha-visual-printer.is-finished .pr-led { fill: #6fdc8c; }
+.ha-visual-printer.is-paused .pr-led { fill: #f2c46d; animation: pr-pulse 1.8s ease-in-out infinite; }
+.ha-visual-printer.is-error .pr-led { fill: #f07070; animation: pr-pulse 1.8s ease-in-out infinite; }
 
 .ha-visual-printer.is-nozzle-hot .pr-nozzle-heat { opacity: 1; }
 .ha-visual-printer.is-bed-hot .pr-bed-heat { opacity: 0.8; }
-.ha-visual-printer.is-heating .pr-screen { fill: #ff9a5c; }
+.ha-visual-printer.is-heating .pr-led { fill: #ff9a5c; }
 .ha-visual-printer.is-heating.is-nozzle-hot .pr-nozzle-heat { animation: pr-pulse 2.4s ease-in-out infinite; }
 /* Heat shimmer rising off the bed, only while it warms up. */
 .ha-visual-printer.is-heating.is-bed-hot .pr-wave { animation: pr-wave 3s ease-in-out infinite; }
