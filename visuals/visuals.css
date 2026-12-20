@@ -1,0 +1,112 @@
+/* Make-up air and 3D printer displays (MMM-HomeAssistantDisplay).
+ * Loaded by the module when `makeupAir` or `printer` is set.
+ */
+
+.ha-visual {
+	--visual-w: 170px;
+	display: flex;
+	align-items: center;
+	gap: 22px;
+	text-align: left;
+}
+
+.ha-visual-section + .ha-visual-section { margin-top: 18px; }
+
+/* In the same entry as `laundry`: span the washer and dryer columns. */
+.laundry > .ha-visual-section { grid-column: 1 / -1; margin-top: 12px; }
+.laundry .ha-visual { --visual-w: 130px; gap: 18px; }
+
+.ha-visual-art { flex: none; width: var(--visual-w); }
+
+.ha-visual-art svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+/* Moving parts are drawn around their own origin. */
+.ha-visual-art svg * { transform-origin: 0 0; }
+
+.ha-visual-info { min-width: 120px; line-height: 1.3; }
+
+.ha-visual-label { color: #999; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
+.ha-visual-value { color: #fff; font-size: 30px; }
+.ha-visual-sub { color: #bbb; font-size: 15px; white-space: nowrap; }
+.ha-visual-file,
+.ha-visual-sub { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+.ha-visual-file { color: #86b3c4; font-size: 14px; white-space: nowrap; }
+.ha-visual-note { color: #999; font-size: 13px; white-space: nowrap; }
+
+.ha-visual-bar { height: 4px; margin: 8px 0 6px; border-radius: 2px; background: #333; overflow: hidden; }
+
+.ha-visual-bar i {
+	display: block;
+	height: 100%;
+	background: #86b3c4;
+	transform: scaleX(var(--p));
+	transform-origin: 0 0;
+}
+
+.ha-visual.is-off .ha-visual-value,
+.ha-visual.is-closed .ha-visual-value,
+.ha-visual.is-unavailable .ha-visual-value { color: #9a9a9a; }
+.ha-visual.is-error .ha-visual-value { color: #f07070; }
+
+/* ----- Make-up air ------------------------------------------------------- */
+
+.ma-slat { fill: #a6a9ad; transition: transform 1s ease-in-out; }
+.ma-air { opacity: 0; transition: opacity 1s; }
+.ma-flow { stroke-dasharray: 8 9; }
+.ma-steam, .ma-exhaust { opacity: 0; }
+
+@keyframes ma-flow { to { stroke-dashoffset: -17; } }
+@keyframes ma-rise {
+	0% { opacity: 0; transform: translateY(0) scale(0.5); }
+	30% { opacity: 1; }
+	100% { opacity: 0; transform: translateY(-30px) scale(1.2); }
+}
+
+.ha-visual-makeupair.is-open .ma-slat { transform: scaleY(0.3); }
+.ha-visual-makeupair.is-open .ma-air { opacity: 1; }
+.ha-visual-makeupair.is-open .ma-flow { animation: ma-flow 0.9s linear infinite; }
+.ha-visual-makeupair.is-open .ma-steam,
+.ha-visual-makeupair.is-open .ma-exhaust { animation: ma-rise 3s linear infinite; }
+.ha-visual-makeupair.is-open g:nth-of-type(3n + 2) > .ma-steam,
+.ha-visual-makeupair.is-open g:nth-of-type(3n + 2) > .ma-exhaust { animation-delay: -1s; }
+.ha-visual-makeupair.is-open g:nth-of-type(3n) > .ma-steam,
+.ha-visual-makeupair.is-open g:nth-of-type(3n) > .ma-exhaust { animation-delay: -2s; }
+
+/* ----- 3D printer -------------------------------------------------------- */
+
+/* --p is the print progress (0-1): it reveals the part from the bed up and
+ * lifts the gantry so the nozzle stays on the top layer. */
+.pr-reveal { transform: scaleY(var(--p)); transition: transform 1s linear; }
+.pr-gantry { transform: translateY(calc(var(--p) * -40px)); transition: transform 1s linear; }
+.pr-tip { opacity: 0; }
+.pr-screen { fill: #2b2e31; }
+.pr-nozzle-heat, .pr-bed-heat { opacity: 0; transition: opacity 2s; }
+
+@keyframes pr-head { from { transform: translateX(-17px); } to { transform: translateX(17px); } }
+@keyframes pr-spin { to { transform: rotate(360deg); } }
+@keyframes pr-pulse { 50% { opacity: 0.4; } }
+
+.ha-visual-printer.is-printing .pr-head { animation: pr-head 1.4s ease-in-out infinite alternate; }
+.ha-visual-printer.is-printing .pr-spool { animation: pr-spin 9s linear infinite; }
+.ha-visual-printer.is-printing .pr-tip { opacity: 1; }
+.ha-visual-printer.is-printing .pr-screen,
+.ha-visual-printer.is-ready .pr-screen { fill: #9fd8ff; }
+.ha-visual-printer.is-finished .pr-screen { fill: #6fdc8c; }
+.ha-visual-printer.is-paused .pr-screen { fill: #f2c46d; animation: pr-pulse 1.8s ease-in-out infinite; }
+.ha-visual-printer.is-error .pr-screen { fill: #f07070; animation: pr-pulse 1.8s ease-in-out infinite; }
+
+.ha-visual-printer.is-nozzle-hot .pr-nozzle-heat { opacity: 0.75; }
+.ha-visual-printer.is-bed-hot .pr-bed-heat { opacity: 0.45; }
+.ha-visual-printer.is-heating .pr-screen { fill: #ff9a5c; }
+.ha-visual-printer.is-heating.is-nozzle-hot .pr-nozzle-heat,
+.ha-visual-printer.is-heating.is-bed-hot .pr-bed-heat { animation: pr-pulse 1.8s ease-in-out infinite; }
+
+/* Not printing: park the gantry clear of the bed. */
+.ha-visual-printer:not(.is-printing, .is-paused) .pr-gantry { transform: translateY(-44px); }
+
+.ha-visual.is-off .ha-visual-art,
+.ha-visual.is-unavailable .ha-visual-art { opacity: 0.7; }
+
+@media (prefers-reduced-motion: reduce) {
+	.ha-visual-art svg * { animation: none !important; transition: none !important; }
+}

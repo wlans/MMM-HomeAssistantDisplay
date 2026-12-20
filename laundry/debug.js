@@ -4,7 +4,7 @@
  *   cd ~/MagicMirror/modules/MMM-HomeAssistantDisplay && node laundry/debug.js
  *
  * Reads MagicMirror's config.js (or the path given as the first argument),
- * finds the MMM-HomeAssistantDisplay entries with `laundry` set, and for each
+ * finds the MMM-HomeAssistantDisplay entries with `laundry`, `makeupAir` or `printer` set, and for each
  * one asks Home Assistant, with that entry's own connection settings, for:
  *   - the current state and unit of every laundry entity, and
  *   - the result of every laundry section template, exactly as the module
@@ -24,6 +24,7 @@
 const path = require("node:path");
 const HomeAssistant = require("homeassistant");
 const { laundrySections } = require("./laundry.js");
+const { haVisualSections } = require("../visuals/visuals.js");
 
 const args = process.argv.slice(2);
 const watch = args.includes("--watch");
@@ -39,7 +40,7 @@ function short (value, max = 160) {
 
 async function debugEntry (entry, index) {
 	const c = entry.config;
-	console.log(`\n=== Laundry entry ${index + 1} (title: ${JSON.stringify(c.title)}) ===`);
+	console.log(`\n=== Entry ${index + 1} (title: ${JSON.stringify(c.title)}) ===`);
 
 	// Same connection settings as node_helper.js.
 	const hass = new HomeAssistant({
@@ -50,7 +51,7 @@ async function debugEntry (entry, index) {
 		useTLS: c.useTLS
 	});
 
-	const sections = laundrySections(c.laundry);
+	const sections = [...(c.laundry ? laundrySections(c.laundry) : []), ...haVisualSections(c)];
 	const entities = [...new Set(sections.flatMap((s) => s.triggerEntities))];
 
 	console.log("\nEntities (state, unit, last changed):");
@@ -73,14 +74,14 @@ async function debugEntry (entry, index) {
 		try {
 			const out = await hass.templates.render(s.displayTemplate);
 			const type = out !== null && typeof out === "object" ? "ERROR" : typeof out;
-			console.log(`  ${s.class}: ${type}: ${short(out)}`);
+			console.log(`  ${s.visual || s.class}: ${type}: ${short(out)}`);
 		} catch (err) {
 			console.log(`  ${s.class}: REQUEST FAILED: ${err.message}`);
 		}
 	}
 
 	const threshold = c.laundry && typeof c.laundry === "object" && "dryerPowerThreshold" in c.laundry ? c.laundry.dryerPowerThreshold : 0;
-	console.log(`\nDryer rule: running when Math.trunc(power) > ${threshold}.`);
+	if (c.laundry) console.log(`\nDryer rule: running when Math.trunc(power) > ${threshold}.`);
 	return entities;
 }
 
@@ -99,7 +100,7 @@ async function watchEntry (entry, entities) {
 	});
 	const last = {};
 	const clock = (d) => d.toLocaleTimeString([], { hour12: false });
-	console.log(`\nWatching ${entities.length} laundry entities. Ctrl+C to stop.`);
+	console.log(`\nWatching ${entities.length} entities. Ctrl+C to stop.`);
 	ws.on("state_changed", (event) => {
 		const id = event.data.entity_id;
 		if (!entities.includes(id)) {
@@ -118,9 +119,9 @@ async function watchEntry (entry, entities) {
 async function main () {
 	console.log(`Config: ${configPath}`);
 	const config = require(configPath);
-	const entries = (config.modules || []).filter((m) => m.module === "MMM-HomeAssistantDisplay" && m.config && m.config.laundry);
+	const entries = (config.modules || []).filter((m) => m.module === "MMM-HomeAssistantDisplay" && m.config && (m.config.laundry || m.config.makeupAir || m.config.printer));
 	if (entries.length === 0) {
-		console.log("No MMM-HomeAssistantDisplay entry with `laundry` set was found in that config.");
+		console.log("No MMM-HomeAssistantDisplay entry with `laundry`, `makeupAir` or `printer` set was found in that config.");
 		return;
 	}
 	for (const [i, entry] of entries.entries()) {

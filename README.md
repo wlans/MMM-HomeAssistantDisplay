@@ -346,6 +346,58 @@ If an appliance shows the wrong state, run `node laundry/debug.js` from the modu
 
 Sections now update in place: a section whose rendered template has not changed is left alone, and a changed one replaces only its own markup. This keeps CSS animations in other sections from restarting on every state change.
 
+#### Animated Make-Up Air and 3D Printer
+
+Set `makeupAir: true` and/or `printer: true` to show an animated make-up air vent (open or closed) and an OctoPrint 3D printer whose part grows with the print progress. The nozzle and bed glow when hot, and temperatures are shown in °C. Use them in their own entry, or add them to the `laundry` entry. As with `laundry`, any `sections` in the same entry are ignored.
+
+```javascript
+{
+    module: "MMM-HomeAssistantDisplay",
+    position: "top_right",
+    config: {
+        host: "YOUR_HA_HOST",
+        token: "YOUR_LONG_LIVED_TOKEN",
+        title: "Home",
+        makeupAir: true,
+        printer: true
+    }
+}
+```
+
+Pass an object instead of `true` to change any of the defaults:
+
+```javascript
+makeupAir: {
+    label: "Make-up air",
+    entity: "switch.make_up_air_socket_1",
+    openState: "on"
+},
+printer: {
+    label: "3D printer",
+    hideWhenOff: false,
+    printing: "binary_sensor.octoprint_printing",   // "on" always counts as printing
+    error: "binary_sensor.octoprint_printing_error",
+    // OctoPrint over MQTT
+    status: "sensor.octoprint_print_status",
+    progress: "sensor.octoprint_print_progress",
+    timeLeft: "sensor.octoprint_print_time_left",   // duration or finish timestamp
+    file: "sensor.octoprint_print_file",
+    nozzle: "sensor.octoprint_tool_0_temperature",
+    nozzleTarget: "sensor.octoprint_tool_0_target",
+    bed: "sensor.octoprint_bed_temperature",
+    bedTarget: "sensor.octoprint_bed_target",
+    // OctoPrint integration, each used while its MQTT sensor is unavailable
+    fallbackStatus: "sensor.octoprint_current_state",
+    fallbackProgress: "sensor.octoprint_job_percentage",
+    fallbackTimeLeft: "sensor.octoprint_estimated_finish_time",
+    fallbackFile: "sensor.octoprint_current_file",
+    fallbackNozzle: "sensor.octoprint_actual_tool0_temp",
+    fallbackNozzleTarget: "sensor.octoprint_target_tool0_temp",
+    fallbackBed: "sensor.octoprint_actual_bed_temp",
+    fallbackBedTarget: "sensor.octoprint_target_bed_temp"
+}
+```
+
 ### License
 The MIT License (MIT)
 =====================
