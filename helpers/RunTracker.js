@@ -52,7 +52,7 @@ class RunTracker {
 	// Add a Home Assistant state. Unknown and unavailable are skipped.
 	add(entry) {
 		const time = entry ? Date.parse(entry.last_changed) : NaN;
-		if (Number.isNaN(time)) {
+		if (Number.isNaN(time) || this.samples.some((s) => s.time === time)) {
 			return;
 		}
 		const state = String(entry.state).toLowerCase();
@@ -88,6 +88,9 @@ class RunTracker {
 			this.loading.catch(() => setTimeout(() => { this.loading = null; }, RETRY).unref());
 		}
 		await this.loading;
+		// The latest change can be missing from both the history and the live
+		// changes, for example just after a restart, so read it every time.
+		this.add(await this.hass.states.get(this.entity.split(".")[0], this.entity).catch(() => null));
 		const oldest = Date.now() - WINDOW;
 		this.samples = this.samples.filter((s) => s.time >= oldest).sort((a, b) => a.time - b.time);
 		return latestRun(this.samples, this.pause);
