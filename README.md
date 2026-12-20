@@ -325,6 +325,8 @@ laundry: {
         // LG ThinQ (live)
         runState: "sensor.basement_top_load_washer_current_status",
         remaining: "sensor.basement_top_load_washer_remaining_time_2",   // finish time, "H:MM" or minutes
+        // LG ThinQ completion event, for when the stage stays on "spinning"
+        notification: "event.basement_top_load_washer_notification",
         // SmartThinQ (fallback and details)
         fallbackRunState: "sensor.basement_top_load_washer_run_state",
         fallbackRemaining: "sensor.basement_top_load_washer_remaining_time",

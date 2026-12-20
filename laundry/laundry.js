@@ -31,6 +31,9 @@ const LAUNDRY = {
 		runState: "sensor.basement_top_load_washer_current_status",
 		// LG ThinQ: finish time (timestamp); "H:MM" or minutes also work.
 		remaining: "sensor.basement_top_load_washer_remaining_time_2",
+		// LG ThinQ: "washing_is_complete" event. The stage can stay on
+		// "spinning" long after the wash has ended, so this ends it too.
+		notification: "event.basement_top_load_washer_notification",
 		// SmartThinQ: used when the two above are unknown or unavailable.
 		fallbackRunState: "sensor.basement_top_load_washer_run_state",
 		fallbackRemaining: "sensor.basement_top_load_washer_remaining_time",
@@ -290,6 +293,20 @@ function laundryWasherJinja (cfg) {
 {%- elif rt is match('^[0-9]+:[0-9]{2}') -%}{%- set p = rt.split(':') -%}{%- set mins = (p[0] | int(0)) * 60 + (p[1] | int(0)) -%}
 {%- elif rt is match('^[0-9]+(\\\\.[0-9]+)?$') -%}{%- set mins = rt | float(0) | round(0) | int -%}
 {%- endif -%}
+{#- LG can leave the stage on "spinning" after the wash ends. Finished means
+    a completion event since the stage last changed, or 10 minutes past the
+    finish time. -#}
+{%- set overdue = false -%}
+{%- if live and active and s != 'paused' -%}
+	{%- set since = ${W.runState ? `states['${W.runState}'].last_changed` : "now()"} -%}
+	{%- set done_raw = ${st(W.notification)} if ${W.notification ? `state_attr('${W.notification}', 'event_type') == 'washing_is_complete'` : "false"} else '' -%}
+	{%- set done_dt = as_datetime(done_raw) if done_raw is match('^[0-9]{4}-[0-9]{2}-[0-9]{2}') else none -%}
+	{%- set over = (now() - end_dt).total_seconds() if end_dt else -1 -%}
+	{%- if (done_dt and done_dt >= since) or (over > 600 and (now() - since).total_seconds() > 600) -%}
+		{%- set s = 'finished' -%}{%- set active = false -%}{%- set label = labels[s] -%}
+	{%- else -%}{%- set overdue = over >= 0 -%}
+	{%- endif -%}
+{%- endif -%}
 {%- set eta_raw = ${st(W.eta)} | string | trim -%}
 {%- set eta_txt = '' -%}
 {%- if active -%}
@@ -334,7 +351,7 @@ function laundryOptions (options) {
 function laundrySections (options) {
 	const cfg = laundryOptions(options);
 	const W = cfg.washer;
-	const washerEntities = [W.runState, W.remaining, W.fallbackRunState, W.fallbackRemaining, W.power, W.course, W.errorBinary, W.errorText, W.eta].filter(Boolean);
+	const washerEntities = [W.runState, W.remaining, W.notification, W.fallbackRunState, W.fallbackRemaining, W.power, W.course, W.errorBinary, W.errorText, W.eta].filter(Boolean);
 	const dryerEntities = [cfg.dryer.power];
 	return [
 		{
@@ -357,7 +374,7 @@ function laundrySections (options) {
 {%- if s == 'error' -%}<span class="laundry-lcd is-error">Err</span>
 {%- elif s == 'finished' -%}<span class="laundry-lcd">End</span>
 {%- elif active and mins > 0 -%}<span class="laundry-lcd{{ ' is-paused' if s == 'paused' else '' }}">{{ '%d:%02d' % (mins // 60, mins % 60) }}</span>
-{%- elif active -%}<span class="laundry-lcd">--:--</span>
+{%- elif active -%}<span class="laundry-lcd">{{ '0:00' if overdue else '--:--' }}</span>
 {%- endif -%}</div>{%- endif -%}`
 		},
 		{
@@ -372,6 +389,7 @@ function laundrySections (options) {
 	<div class="laundry-sub">{{ course }}{{ ' · ' ~ stage if s == 'other' and course else '' }}</div>
 	{%- set bits = [] -%}
 	{%- if mins > 0 -%}{%- set bits = bits + [(mins // 60 ~ ' h ' if mins >= 60 else '') ~ (mins % 60) ~ ' min left'] -%}{%- endif -%}
+	{%- if overdue -%}{%- set bits = ['Finishing up'] -%}{%- endif -%}
 	{%- if eta_txt -%}{%- set bits = bits + ['done ' ~ eta_txt] -%}{%- endif -%}
 	{%- if bits -%}<div class="laundry-meta">{{ bits | join(' · ') }}</div>{%- endif -%}
 {%- elif s == 'unavailable' -%}<div class="laundry-sub">No data</div>
