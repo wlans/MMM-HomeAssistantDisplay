@@ -12,6 +12,29 @@
 
 .ha-visual-section + .ha-visual-section { margin-top: 18px; }
 
+/* Two or more in an entry of their own: side by side with their text
+ * underneath, like the machines of `laundry`. Drawings fill the first row and
+ * texts the second, a column for each display. */
+.ha-visuals:has(.ha-visual-section + .ha-visual-section) {
+	--visual-w: 120px;
+	display: grid;
+	grid-auto-flow: column;
+	grid-template-rows: auto auto;
+	grid-auto-columns: var(--visual-w);
+	column-gap: 30px;
+	row-gap: 8px;
+	justify-content: start;
+}
+.ha-visuals:has(.ha-visual-section + .ha-visual-section) > .ha-visual-section,
+.ha-visuals:has(.ha-visual-section + .ha-visual-section) .ha-visual { --visual-w: 120px; display: contents; }
+.ha-visuals:has(.ha-visual-section + .ha-visual-section) > .ha-energy-section { grid-area: 3 / 1 / 4 / span 3; }
+.ha-visuals:has(.ha-visual-section + .ha-visual-section) .ha-visual-art { align-self: end; }
+.ha-visuals:has(.ha-visual-section + .ha-visual-section) .ha-visual-info { width: var(--visual-w); min-width: 0; text-align: center; line-height: 1.25; }
+.ha-visuals:has(.ha-visual-section + .ha-visual-section) .ha-visual-label { font-size: 12px; }
+.ha-visuals:has(.ha-visual-section + .ha-visual-section) .ha-visual-value { font-size: 20px; }
+.ha-visuals:has(.ha-visual-section + .ha-visual-section) .ha-visual-sub,
+.ha-visuals:has(.ha-visual-section + .ha-visual-section) .ha-visual-note { font-size: 14px; white-space: normal; }
+
 /* In the same entry as `laundry`: span the washer and dryer columns. */
 .laundry > .ha-visual-section { grid-column: 1 / -1; margin-top: 12px; }
 .laundry .ha-visual { --visual-w: 110px; gap: 18px; }

@@ -93,6 +93,9 @@ Module.register("MMM-HomeAssistantDisplay", {
 		if (this.config.makeupAir || this.config.printer || this.config.dishwasher) {
 			if (typeof haVisualSections === "function") {
 				sections.push(...haVisualSections(this.config));
+				if (!this.config.laundry) {
+					classes.push("ha-visuals");
+				}
 			} else {
 				Log.error(`${this.name}: visuals/visuals.js did not load; make-up air, printer and dishwasher displays disabled.`);
 			}
