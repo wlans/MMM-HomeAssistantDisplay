@@ -21,14 +21,7 @@ const ENERGY = {
 	power: "sensor.home_power_minute_average",
 	// kWh statistic. Default: the grid set in Home Assistant's Energy dashboard.
 	stat: null,
-	// With the module's `openeiApiKey`: the residential rate to look up.
-	// 19497 is United Illuminating (its EIA number). The service includes
-	// UI's own supply; "Delivery" leaves supply out.
-	utility: 19497,
-	rateName: "Residential Service",
-	service: "Delivery with Standard Offer",
-	// Price per kWh and fixed charge per month, to use instead. Without these
-	// or a key: the Energy dashboard's price, and no fixed charge.
+	// Price per kWh and fixed charge per month. Default: energy/rates.js.
 	price: null,
 	fixedCharge: null,
 	// Currency symbol before amounts.
@@ -45,7 +38,7 @@ const ENERGY = {
 
 const ENERGY_FLOW_PATH = 226; // px between the two rings
 
-function energySection (options, openeiApiKey) {
+function energySection (options) {
 	const c = { ...ENERGY, ...(typeof options === "object" ? options : {}) };
 	return {
 		class: "ha-energy-section",
@@ -54,7 +47,6 @@ function energySection (options, openeiApiKey) {
 		currency: c.currency,
 		// Sent to node_helper, which reads the statistics.
 		energy: {
-			openei: openeiApiKey ? { apiKey: openeiApiKey, utility: c.utility, rateName: c.rateName, service: c.service } : null,
 			stat: c.stat, price: c.price, fixedCharge: c.fixedCharge, power: c.power, circuits: c.circuits, skipCircuits: c.skipCircuits, top: c.top, liveWatts: c.liveWatts
 		},
 		triggerEntities: [c.power].filter(Boolean),

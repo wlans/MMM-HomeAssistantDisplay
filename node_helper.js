@@ -143,7 +143,7 @@ async function energyJinja({ identifier, energy }) {
 			await new Promise((resolve) => setTimeout(resolve, 500));
 		}
 		if (!connection.energy || connection.energy.key !== key || connection.energy.ws !== connection.websocket) {
-			connection.energy = new EnergyStats(connection.websocket, energy, (message) => this.logger.error(message));
+			connection.energy = new EnergyStats(connection.websocket, energy);
 			connection.energy.key = key;
 		}
 		connection.energyJinja = { key, jinja: await connection.energy.jinja() };

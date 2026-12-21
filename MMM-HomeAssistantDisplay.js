@@ -32,10 +32,7 @@ Module.register("MMM-HomeAssistantDisplay", {
 		dishwasher: false,
 		// true, or an options object, to show energy use, the month's
 		// estimated bill and top circuits. See energy/energy.js.
-		energy: false,
-		// Free key from https://apps.openei.org/services/api/signup/, to price
-		// `energy` at the utility's current rate. Only used with `energy` on.
-		openeiApiKey: ""
+		energy: false
 	},
 	requiresVersion: "2.1.0", // Required version of MagicMirror
 	start: function () {
@@ -102,7 +99,7 @@ Module.register("MMM-HomeAssistantDisplay", {
 		}
 		if (this.config.energy) {
 			if (typeof energySection === "function") {
-				sections.push(energySection(this.config.energy, this.config.openeiApiKey));
+				sections.push(energySection(this.config.energy));
 			} else {
 				Log.error(`${this.name}: energy/energy.js did not load; energy display disabled.`);
 			}
