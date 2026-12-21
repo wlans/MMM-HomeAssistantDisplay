@@ -29,7 +29,10 @@ Module.register("MMM-HomeAssistantDisplay", {
 		// 3D printer and dishwasher. See visuals/visuals.js for the options.
 		makeupAir: false,
 		printer: false,
-		dishwasher: false
+		dishwasher: false,
+		// true, or an options object, to show energy use, the month's
+		// estimated bill and top circuits. See energy/energy.js.
+		energy: false
 	},
 	requiresVersion: "2.1.0", // Required version of MagicMirror
 	start: function () {
@@ -74,7 +77,7 @@ Module.register("MMM-HomeAssistantDisplay", {
 		this.renderTemplates("foo");
 		self.updateDom(self.config.animationSpeed);
 	},
-	// Built-in displays: show only the ones enabled by `laundry`, `makeupAir`,
+	// Built-in displays: show only the ones enabled by `laundry`, `makeupAir`, `energy`,
 	// `printer` and `dishwasher`. Any configured sections are then ignored.
 	setupVisuals: function () {
 		const sections = [];
@@ -94,6 +97,13 @@ Module.register("MMM-HomeAssistantDisplay", {
 				Log.error(`${this.name}: visuals/visuals.js did not load; make-up air, printer and dishwasher displays disabled.`);
 			}
 		}
+		if (this.config.energy) {
+			if (typeof energySection === "function") {
+				sections.push(energySection(this.config.energy));
+			} else {
+				Log.error(`${this.name}: energy/energy.js did not load; energy display disabled.`);
+			}
+		}
 		if (sections.length > 0) {
 			this.config.sections = sections;
 			this.config.class = classes.join(" ");
@@ -106,6 +116,9 @@ Module.register("MMM-HomeAssistantDisplay", {
 		}
 		if (section.visual) {
 			return haVisualHtml(section.visual, section.render);
+		}
+		if (section.energyDisplay) {
+			return energyHtml(section, section.render);
 		}
 		return section.render;
 	},
@@ -168,6 +181,9 @@ Module.register("MMM-HomeAssistantDisplay", {
 		if (this.config.makeupAir || this.config.printer || this.config.dishwasher) {
 			scripts.push(this.file("visuals/visuals.js"));
 		}
+		if (this.config.energy) {
+			scripts.push(this.file("energy/energy.js"));
+		}
 		return scripts;
 	},
 
@@ -178,6 +194,9 @@ Module.register("MMM-HomeAssistantDisplay", {
 		}
 		if (this.config.makeupAir || this.config.printer || this.config.dishwasher) {
 			styles.push(this.file("visuals/visuals.css"));
+		}
+		if (this.config.energy) {
+			styles.push(this.file("energy/energy.css"));
 		}
 		return styles;
 	},
@@ -209,6 +228,7 @@ Module.register("MMM-HomeAssistantDisplay", {
 				identifier: this.identifier,
 				section: sectionId,
 				run: this.config.sections[sectionId].run,
+				energy: this.config.sections[sectionId].energy,
 				template: this.config.sections[sectionId].displayTemplate
 			});
 		}
@@ -263,6 +283,8 @@ Module.register("MMM-HomeAssistantDisplay", {
 							laundryArtUpdate(el, section.laundryArt, render);
 						} else if (section.visual) {
 							haVisualUpdate(el, section.visual, render);
+						} else if (section.energyDisplay) {
+							energyUpdate(el, section, render);
 						} else {
 							el.innerHTML = render;
 						}

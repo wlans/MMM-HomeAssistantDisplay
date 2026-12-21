@@ -418,6 +418,46 @@ dishwasher: {
 
 The dishwasher uses [Midea AC LAN](https://github.com/wuwentao/midea_ac_lan) from HACS, because Home Assistant's built-in Midea integration has no dishwasher status. Its sensors are off by default: turn them on under the integration's **Configure**. Without it, set `status: ""` to go by the power sensor alone.
 
+#### Animated Energy Use
+
+Set `energy: true` to show, like Home Assistant's Energy dashboard:
+
+* the watts the house draws from the grid now and today's kWh, joined by moving dots that go faster with more watts;
+* the month's estimated bill, what has been spent so far, and how it compares with last month (the grey tick on the bar);
+* kWh per day for the last week. Today's bar grows as it comes in; its dashed outline is where it ends at today's pace;
+* the month's top circuits and their share, with a dot on those drawing power now.
+
+```javascript
+{
+    module: "MMM-HomeAssistantDisplay",
+    position: "top_left",
+    config: {
+        host: "YOUR_HA_HOST",
+        token: "YOUR_LONG_LIVED_TOKEN",
+        title: "",
+        energy: true
+    }
+}
+```
+
+The kWh and price come from the grid source set in Home Assistant's Energy dashboard, read from its statistics about every 5 minutes. The estimate is the month so far plus the last 6 days' average for the days left; a fixed monthly charge is not included. As with `laundry`, any `sections` in the same entry are ignored. Pass an object instead of `true` to change any of the defaults:
+
+```javascript
+energy: {
+    label: "Energy",
+    power: "sensor.home_power_minute_average",   // whole house, watts now
+    stat: null,          // kWh sensor; default: the Energy dashboard's grid source
+    price: null,         // per kWh; default: the Energy dashboard's price
+    currency: "$",
+    // Default: every Emporia Vue "<name>_energy_this_month" sensor except home
+    // and balance, with "<name>_power_minute_average" for its watts now.
+    circuits: null,      // or [{ name: "Dryer", energy: "sensor...", power: "sensor..." }]
+    skipCircuits: [],    // leave some out, by entity id or name
+    top: 5,
+    liveWatts: 50        // marked as on from this many watts
+}
+```
+
 ### License
 The MIT License (MIT)
 =====================

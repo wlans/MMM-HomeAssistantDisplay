@@ -1,0 +1,230 @@
+/* Energy display for MMM-HomeAssistantDisplay
+ *
+ * Loaded by the module when its config has `energy` set to true (or an options
+ * object). Shows, like Home Assistant's Energy dashboard:
+ *
+ *   - grid -> home flow: watts now, kWh today, dots faster with more watts;
+ *   - this month's estimated bill, spent so far, and last month's;
+ *   - kWh per day for the last week, today's bar growing as it comes in;
+ *   - the month's top circuits ("energy hogs"), marked while drawing power.
+ *
+ * The numbers come from helpers/EnergyStats.js, which reads the statistics of
+ * the Energy dashboard over the websocket and sets `energy` for the template.
+ * The template returns it as "energy|<json>"; the drawing is built here once, then only
+ * its numbers and sizes change, so its animations never restart.
+ */
+
+// Defaults. Override with `energy: { ... }`.
+const ENERGY = {
+	label: "Energy",
+	// Watts of the whole house, now.
+	power: "sensor.home_power_minute_average",
+	// kWh statistic and price per kWh. Default: the grid and price set in
+	// Home Assistant's Energy dashboard.
+	stat: null,
+	price: null,
+	// Currency symbol before amounts.
+	currency: "$",
+	// Circuits: [{ name, energy, power }], energy a kWh-this-month sensor.
+	// Default: every Emporia Vue "<name>_energy_this_month" sensor except
+	// home and balance. skipCircuits leaves some out, by entity or name.
+	circuits: null,
+	skipCircuits: [],
+	top: 5,
+	// A circuit drawing at least this many watts is marked as on.
+	liveWatts: 50
+};
+
+const ENERGY_FLOW_PATH = 226; // px between the two rings
+
+function energySection (options) {
+	const c = { ...ENERGY, ...(typeof options === "object" ? options : {}) };
+	return {
+		class: "ha-energy-section",
+		energyDisplay: true,
+		label: c.label,
+		currency: c.currency,
+		// Sent to node_helper, which reads the statistics.
+		energy: { stat: c.stat, price: c.price, power: c.power, circuits: c.circuits, skipCircuits: c.skipCircuits, top: c.top, liveWatts: c.liveWatts },
+		triggerEntities: [c.power].filter(Boolean),
+		refreshTimer: 60,
+		// "energy|<json>": the REST client would parse bare JSON into an object,
+		// which the module takes for a template error.
+		displayTemplate: "{{ 'energy|' ~ (energy | tojson) if energy is defined else '' }}"
+	};
+}
+
+/* ------------------------------------------------------------- numbers -- */
+
+function energyParse (render) {
+	try {
+		const d = JSON.parse(String(render).replace(/^energy\|/, ""));
+		return d && Array.isArray(d.week) ? d : null;
+	} catch (e) {
+		return null;
+	}
+}
+
+// Everything the drawing shows, from the numbers Home Assistant sent.
+function energyModel (d, currency) {
+	const full = d.week.filter((v) => v[1] !== null).map((v) => v[1]);
+	const avg = full.length ? full.reduce((a, b) => a + b, 0) / full.length : d.today / Math.max(d.dayFrac, 0.05);
+	// Rest of the month at last week's daily average.
+	const daysLeft = d.daysInMonth - d.day + Math.max(0, 1 - d.dayFrac);
+	const estKwh = d.month + avg * daysLeft;
+	const money = (kwh) => (d.price > 0 ? `${currency}${Math.round(kwh * d.price).toLocaleString()}` : `${Math.round(kwh).toLocaleString()} kWh`);
+	const pace = d.dayFrac >= 0.2 ? d.today / d.dayFrac : avg;
+	const max = Math.max(1, ...full, d.today, pace) * 1.05;
+	let trend = null;
+	if (d.last) {
+		const diff = (estKwh - d.last) * (d.price > 0 ? d.price : 1);
+		const amt = d.price > 0 ? `${currency}${Math.abs(Math.round(diff)).toLocaleString()}` : `${Math.abs(Math.round(diff))} kWh`;
+		trend = { up: diff >= 0, text: `${diff >= 0 ? "▲" : "▼"} ${amt} vs ${d.lastName.slice(0, 3)}` };
+	}
+	return {
+		watts: d.w,
+		// More watts, faster dots: 4 s across at idle down to 0.8 s.
+		dur: Math.round(Math.max(0.8, 4 - (d.w || 0) / 700) * 2) / 2,
+		today: d.today,
+		est: money(estKwh),
+		estLabel: `est. ${d.monthName.slice(0, 3)} bill`,
+		sofar: money(d.month),
+		spent: estKwh > 0 ? d.month / estKwh : 0,
+		lastTick: d.last && estKwh > 0 ? Math.min(1, d.last / Math.max(estKwh, d.last)) : null,
+		lastText: d.last ? `${d.lastName}: ${money(d.last)}` : "",
+		trend,
+		bars: d.week.map(([label, v]) => ({ label: label.charAt(0), v })).concat([{ label: "Today", v: d.today, today: true }]),
+		pace,
+		avg,
+		max,
+		hogs: (d.top || []).map(([name, kwh, w]) => ({
+			name,
+			kwh,
+			pct: d.month > 0 ? Math.round(kwh / d.month * 100) : 0,
+			width: d.top[0][1] > 0 ? kwh / d.top[0][1] : 0,
+			live: w !== null && w >= d.liveWatts
+		}))
+	};
+}
+
+/* ------------------------------------------------------------- drawing -- */
+
+const energyEsc = (s) => String(s).replace(/[<>&"]/g, (ch) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "\"": "&quot;" }[ch]));
+
+function energyFlowSvg () {
+	const R = 27;
+	const gx = 40;
+	const hx = gx + 2 * R + ENERGY_FLOW_PATH;
+	const cy = 34;
+	// Material Design Icons transmission-tower and home, as Home Assistant uses.
+	const tower = "M8.28,5.45L6.5,4.55L7.76,2H16.23L17.5,4.55L15.72,5.44L15,4H9L8.28,5.45M18.62,8H14.09L13.3,5H10.7L9.91,8H5.38L4.1,10.55L5.89,11.44L6.62,10H17.38L18.1,11.45L19.89,10.56L18.62,8M17.77,22H15.7L15.46,21.1L12,15.9L8.53,21.1L8.3,22H6.23L9.12,11H11.19L10.83,12.35L12,14.1L13.16,12.35L12.81,11H14.88L17.77,22M11.4,15L10.5,13.65L9.32,18.13L11.4,15M14.68,18.12L13.5,13.64L12.6,15L14.68,18.12Z";
+	const home = "M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z";
+	const dots = [0, 1, 2].map((i) => `<circle class="en-dot" style="animation-delay: calc(var(--dur) * -${i} / 3)" cx="${gx + R}" cy="${cy}" r="3.2"/>`).join("");
+	return `<svg class="en-flow" viewBox="0 0 ${hx + R + 13} 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<line class="en-line" x1="${gx + R}" y1="${cy}" x2="${hx - R}" y2="${cy}"/>${dots}
+<circle class="en-ring" cx="${gx}" cy="${cy}" r="${R}"/>
+<path class="en-icon" transform="translate(${gx - 9} ${cy - 20}) scale(.75)" d="${tower}"/>
+<text class="en-grid-w" x="${gx}" y="${cy + 14}"></text>
+<text class="en-cap" x="${gx}" y="${cy + R + 15}">Grid</text>
+<circle class="en-ring" cx="${hx}" cy="${cy}" r="${R}"/>
+<path class="en-icon" transform="translate(${hx - 9} ${cy - 20}) scale(.75)" d="${home}"/>
+<text class="en-home-kwh" x="${hx}" y="${cy + 14}"></text>
+<text class="en-cap" x="${hx}" y="${cy + R + 15}">Home today</text>
+</svg>`;
+}
+
+function energySkeleton (section, m) {
+	const cols = m.bars.map((b) => `<div class="en-col${b.today ? " en-today" : ""}">${b.today ? "<div class=\"en-pace\"></div>" : ""}<div class="en-val"></div><div class="en-bar"></div></div>`).join("");
+	const days = m.bars.map((b) => `<div${b.today ? " class=\"en-today\"" : ""}>${energyEsc(b.label)}</div>`).join("");
+	return `<div class="ha-energy">
+<div class="en-hdr">${energyEsc(section.label || "Energy")}</div>
+${energyFlowSvg()}
+<div class="en-bill"><div class="en-est"><span class="en-est-v"></span><small class="en-est-l"></small></div><div class="en-sofar"><b></b> so far<span class="en-trend"></span></div></div>
+<div class="en-track"><div class="en-spent"></div><div class="en-last"></div></div>
+<div class="en-chart"><div class="en-avg"></div>${cols}</div>
+<div class="en-days">${days}</div>
+<div class="en-hogs"></div>
+</div>`;
+}
+
+function energyHogsHtml (hogs) {
+	return hogs.map((h) => `<div class="en-hog${h.live ? " is-live" : ""}"><div class="en-name"><span>${energyEsc(h.name)}</span></div><div class="en-htrack"><div class="en-fill" style="width: ${(h.width * 100).toFixed(1)}%"></div></div><div class="en-kwh">${Math.round(h.kwh)} kWh<small>${h.pct}%</small></div></div>`).join("");
+}
+
+// Fill in the numbers of a drawing built by energySkeleton.
+function energyApply (root, m) {
+	const H = 60;
+	const px = (v) => `${Math.max(0, (v || 0) / m.max * H).toFixed(1)}px`;
+	const set = (sel, text) => { const e = root.querySelector(sel); if (e && e.textContent !== text) e.textContent = text; };
+	root.style.setProperty("--dur", `${m.dur}s`);
+	set(".en-grid-w", m.watts === null ? "—" : `${m.watts.toLocaleString()} W`);
+	set(".en-home-kwh", `${m.today.toFixed(1)} kWh`);
+	set(".en-est-v", m.est);
+	set(".en-est-l", m.estLabel);
+	set(".en-sofar b", m.sofar);
+	const trend = root.querySelector(".en-trend");
+	trend.textContent = m.trend ? ` · ${m.trend.text}` : "";
+	trend.className = `en-trend${m.trend && m.trend.up ? " is-up" : " is-down"}`;
+	root.querySelector(".en-spent").style.width = `${(Math.min(1, m.spent) * 100).toFixed(1)}%`;
+	const tick = root.querySelector(".en-last");
+	tick.style.display = m.lastTick === null ? "none" : "";
+	tick.style.left = `${((m.lastTick || 0) * 100).toFixed(1)}%`;
+	tick.title = m.lastText;
+	root.querySelector(".en-avg").style.bottom = px(m.avg);
+	root.querySelectorAll(".en-col").forEach((col, i) => {
+		const b = m.bars[i];
+		col.querySelector(".en-bar").style.height = px(b.v);
+		col.querySelector(".en-val").textContent = b.v === null ? "" : Math.round(b.v);
+		const pace = col.querySelector(".en-pace");
+		if (pace) {
+			pace.style.height = px(m.pace);
+		}
+	});
+	// Same circuits in the same order: change them in place, so their bars
+	// do not grow in again. Otherwise rebuild the list.
+	const box = root.querySelector(".en-hogs");
+	const names = m.hogs.map((h) => h.name).join("\n");
+	if (box.dataset.names !== names) {
+		box.dataset.names = names;
+		box.innerHTML = energyHogsHtml(m.hogs);
+		return;
+	}
+	box.querySelectorAll(".en-hog").forEach((row, i) => {
+		const h = m.hogs[i];
+		row.classList.toggle("is-live", h.live);
+		row.querySelector(".en-fill").style.width = `${(h.width * 100).toFixed(1)}%`;
+		row.querySelector(".en-kwh").innerHTML = `${Math.round(h.kwh)} kWh<small>${h.pct}%</small>`;
+	});
+}
+
+function energyHtml (section, render) {
+	const d = energyParse(render);
+	if (!d) {
+		return "";
+	}
+	const m = energyModel(d, section.currency || "$");
+	const tmp = document.createElement("div");
+	tmp.innerHTML = energySkeleton(section, m);
+	energyApply(tmp.firstElementChild, m);
+	return tmp.innerHTML;
+}
+
+// Update a display that is already on screen, leaving its animations running.
+function energyUpdate (el, section, render) {
+	const d = energyParse(render);
+	const root = el.querySelector(".ha-energy");
+	if (!d) {
+		return;
+	}
+	const m = energyModel(d, section.currency || "$");
+	if (!root || root.querySelectorAll(".en-col").length !== m.bars.length) {
+		el.innerHTML = energyHtml(section, render);
+		return;
+	}
+	energyApply(root, m);
+}
+
+// For tests.
+if (typeof module !== "undefined" && module.exports) {
+	module.exports = { energySection, energyModel, energyParse, ENERGY };
+}

@@ -10,6 +10,7 @@ const HomeAssistant = require("homeassistant");
 const HomeAssistantWS = require("homeassistant-ws");
 const Logger = require("./helpers/Logger");
 const { RunTracker } = require("./helpers/RunTracker");
+const { EnergyStats } = require("./helpers/EnergyStats");
 util = require('util'),
 
 
@@ -24,6 +25,7 @@ module.exports = NodeHelper.create({
 	onStateChangedEvent,
 	evaluateTemplate,
 	runJinja,
+	energyJinja,
 	onWebsocketCloseEvent,
 	backoffWSConnection,
 });
@@ -100,7 +102,7 @@ async function evaluateTemplate(payload) {
 		this.logger.debug(`Evaluating template for ${payload.template}`);
 	}
 	const hass = this.connections[payload.identifier].hass;
-	const response = await hass.templates.render(await this.runJinja(payload) + payload.template);
+	const response = await hass.templates.render(await this.runJinja(payload) + await this.energyJinja(payload) + payload.template);
 	return {
 		identifier: payload.identifier,
 		render: response
@@ -124,6 +126,31 @@ async function runJinja({ identifier, run }) {
 		this.logger.error(`Unable to read the history of ${run.entity}: ${err.message}`);
 		return "";
 	}
+}
+
+// For the energy display (energy/energy.js): Jinja setting `energy`, from
+// statistics read over the websocket. If they cannot be read, the last numbers
+// are kept; empty until the first ones arrive.
+async function energyJinja({ identifier, energy }) {
+	if (!energy) {
+		return "";
+	}
+	const connection = this.connections[identifier];
+	const key = JSON.stringify(energy);
+	try {
+		// A page renders as soon as it opens, often before the websocket is up.
+		for (let i = 0; i < 20 && !(rawSocket(connection) && rawSocket(connection).readyState === 1); i++) {
+			await new Promise((resolve) => setTimeout(resolve, 500));
+		}
+		if (!connection.energy || connection.energy.key !== key || connection.energy.ws !== connection.websocket) {
+			connection.energy = new EnergyStats(connection.websocket, energy);
+			connection.energy.key = key;
+		}
+		connection.energyJinja = { key, jinja: await connection.energy.jinja() };
+	} catch (err) {
+		this.logger.error(`Unable to read energy statistics: ${err.message}`);
+	}
+	return connection.energyJinja && connection.energyJinja.key === key ? connection.energyJinja.jinja : "";
 }
 
 function buildHttpUrl(config) {
