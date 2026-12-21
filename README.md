@@ -423,7 +423,7 @@ The dishwasher uses [Midea AC LAN](https://github.com/wuwentao/midea_ac_lan) fro
 Set `energy: true` to show, like Home Assistant's Energy dashboard:
 
 * the watts the house draws from the grid now and today's kWh, joined by moving dots that go faster with more watts;
-* the month's estimated bill, what has been spent so far, and how it compares with last month (the grey tick on the bar);
+* the estimated bill, what has been spent so far, and how it compares with the last one (the grey tick on the bar). With `billStart`, also the billing period and about when the bill comes;
 * kWh per day for the last week. Today's bar grows as it comes in; its dashed outline is where it ends at today's pace;
 * the month's top circuits and their share, with a dot on those drawing power now.
 
@@ -440,9 +440,18 @@ Set `energy: true` to show, like Home Assistant's Energy dashboard:
 }
 ```
 
-The kWh come from the grid source set in Home Assistant's Energy dashboard, read from its statistics about every 5 minutes. The estimate is the month so far plus the last 6 days' average for the days left.
+The kWh come from the grid source set in Home Assistant's Energy dashboard, read from its statistics about every 5 minutes. The estimate is the bill so far plus the last 6 days' average for the days left.
 
 The price per kWh and the fixed monthly charge are in [`energy/rates.js`](energy/rates.js): United Illuminating's Rate R with UI's own supply, by the date they start, so last month keeps the prices it had. When UI changes them, add a block there as its first lines explain, then restart the mirror. For another utility or supplier, set `price` and `fixedCharge` instead. The price in use shows at the top right.
+
+Bills are counted by calendar month unless `billStart` gives the day a bill starts. On a UI bill that is the "Next Meter Reading" date, which starts the next bill:
+
+```javascript
+energy: { billStart: "2026-12-21" }
+```
+
+Later starts are estimated as the same working day of each month, usually within a few days. To correct one, change the date when a bill comes, or give a list, `["2026-11-19", "2026-12-21"]`, so the last bill is compared over its real dates too. The top circuits always count the calendar month.
+
 As with `laundry`, any `sections` in the same entry are ignored. Pass an object instead of `true` to change any of the defaults:
 
 ```javascript
@@ -452,6 +461,7 @@ energy: {
     stat: null,          // kWh sensor; default: the Energy dashboard's grid source
     price: null,         // per kWh; default: energy/rates.js
     fixedCharge: null,   // per month; default: energy/rates.js
+    billStart: null,     // "2026-12-21", or a list; default: calendar months
     currency: "$",
     // Default: every Emporia Vue "<name>_energy_this_month" sensor except home
     // and balance, with "<name>_power_minute_average" for its watts now.

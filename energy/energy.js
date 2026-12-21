@@ -4,7 +4,8 @@
  * object). Shows, like Home Assistant's Energy dashboard:
  *
  *   - grid -> home flow: watts now, kWh today, dots faster with more watts;
- *   - this month's estimated bill, spent so far, and last month's;
+ *   - this bill's estimate, spent so far, and the last one's, by calendar month
+ *     or, with `billStart`, by the utility's billing period;
  *   - kWh per day for the last week, today's bar growing as it comes in;
  *   - the month's top circuits ("energy hogs"), marked while drawing power.
  *
@@ -24,6 +25,9 @@ const ENERGY = {
 	// Price per kWh and fixed charge per month. Default: energy/rates.js.
 	price: null,
 	fixedCharge: null,
+	// The day a bill starts, e.g. "2026-12-21", or a list of them. Later ones
+	// are estimated. Default: calendar months.
+	billStart: null,
 	// Currency symbol before amounts.
 	currency: "$",
 	// Circuits: [{ name, energy, power }], energy a kWh-this-month sensor.
@@ -47,7 +51,7 @@ function energySection (options) {
 		currency: c.currency,
 		// Sent to node_helper, which reads the statistics.
 		energy: {
-			stat: c.stat, price: c.price, fixedCharge: c.fixedCharge, power: c.power, circuits: c.circuits, skipCircuits: c.skipCircuits, top: c.top, liveWatts: c.liveWatts
+			stat: c.stat, price: c.price, fixedCharge: c.fixedCharge, billStart: c.billStart, power: c.power, circuits: c.circuits, skipCircuits: c.skipCircuits, top: c.top, liveWatts: c.liveWatts
 		},
 		triggerEntities: [c.power].filter(Boolean),
 		refreshTimer: 60,
@@ -72,10 +76,10 @@ function energyParse (render) {
 function energyModel (d, currency) {
 	const full = d.week.filter((v) => v[1] !== null).map((v) => v[1]);
 	const avg = full.length ? full.reduce((a, b) => a + b, 0) / full.length : d.today / Math.max(d.dayFrac, 0.05);
-	// Rest of the month at last week's daily average.
+	// Rest of the bill at last week's daily average.
 	const daysLeft = d.daysInMonth - d.day + Math.max(0, 1 - d.dayFrac);
 	const estKwh = d.month + avg * daysLeft;
-	// Bills include the whole month's fixed charge. Without a price: kWh.
+	// Bills include the whole fixed charge. Without a price: kWh.
 	const priced = d.price > 0;
 	const bill = (kwh) => (priced ? kwh * d.price + (d.fixed || 0) : kwh);
 	const amount = (v) => (priced ? `${currency}${Math.round(v).toLocaleString()}` : `${Math.round(v).toLocaleString()} kWh`);
@@ -87,7 +91,7 @@ function energyModel (d, currency) {
 	let trend = null;
 	if (d.last) {
 		const diff = est - last;
-		trend = { up: diff >= 0, text: `${diff >= 0 ? "▲" : "▼"} ${amount(Math.abs(diff))} vs ${d.lastName.slice(0, 3)}` };
+		trend = { up: diff >= 0, text: `${diff >= 0 ? "▲" : "▼"} ${amount(Math.abs(diff))} vs ${d.bill ? "last bill" : d.lastName.slice(0, 3)}` };
 	}
 	return {
 		watts: d.w,
@@ -97,11 +101,13 @@ function energyModel (d, currency) {
 		today: d.today,
 		rate: priced ? `${currency}${d.price.toFixed(3)}/kWh` : "",
 		est: amount(est),
-		estLabel: `est. ${d.monthName.slice(0, 3)} bill`,
+		estLabel: d.bill ? "est. bill" : `est. ${d.monthName.slice(0, 3)} bill`,
+		period: d.bill ? `${d.bill.from} – ${d.bill.to}` : "",
+		billed: d.bill ? `bill ~${d.bill.billed}` : "",
 		sofar: amount(sofar),
 		spent: est > 0 ? sofar / est : 0,
 		lastTick: last && est > 0 ? Math.min(1, last / est) : null,
-		lastText: d.last ? `${d.lastName}: ${amount(last)}` : "",
+		lastText: d.last ? `${d.bill ? "Last bill" : d.lastName}: ${amount(last)}` : "",
 		trend,
 		bars: d.week.map(([label, v]) => ({ label: label.charAt(0), v })).concat([{ label: "Today", v: d.today, today: true }]),
 		pace,
@@ -110,7 +116,7 @@ function energyModel (d, currency) {
 		hogs: (d.top || []).map(([name, kwh, w]) => ({
 			name,
 			kwh,
-			pct: d.month > 0 ? Math.round(kwh / d.month * 100) : 0,
+			pct: d.calendarMonth > 0 ? Math.round(kwh / d.calendarMonth * 100) : 0,
 			width: d.top[0][1] > 0 ? kwh / d.top[0][1] : 0,
 			live: w !== null && w >= d.liveWatts
 		}))
@@ -151,6 +157,7 @@ function energySkeleton (section, m) {
 ${energyFlowSvg()}
 <div class="en-bill"><div class="en-est"><span class="en-est-v"></span><small class="en-est-l"></small></div><div class="en-sofar"><b></b> so far<span class="en-trend"></span></div></div>
 <div class="en-track"><div class="en-spent"></div><div class="en-last"></div></div>
+<div class="en-period"><span class="en-from"></span><span class="en-billed"></span></div>
 <div class="en-chart"><div class="en-avg"></div>${cols}</div>
 <div class="en-days">${days}</div>
 <div class="en-hogs"></div>
@@ -173,6 +180,8 @@ function energyApply (root, m) {
 	set(".en-est-v", m.est);
 	set(".en-est-l", m.estLabel);
 	set(".en-sofar b", m.sofar);
+	set(".en-from", m.period);
+	set(".en-billed", m.billed);
 	const trend = root.querySelector(".en-trend");
 	trend.textContent = m.trend ? ` · ${m.trend.text}` : "";
 	trend.className = `en-trend${m.trend && m.trend.up ? " is-up" : " is-down"}`;

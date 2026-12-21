@@ -1,6 +1,7 @@
 /* Numbers for the energy display (energy/energy.js), read over the websocket:
  *
- *   - kWh per day for the last week, today so far, this month and last month,
+ *   - kWh per day for the last week, today so far, this bill and the last one
+ *     (calendar months unless `billStart` is set, see energy/billing.js),
  *     from the statistics behind Home Assistant's Energy dashboard;
  *   - the price per kWh and monthly charge, from the options or else
  *     energy/rates.js;
@@ -9,6 +10,7 @@
  * Statistics are read again at most every 5 minutes; watts on every render.
  */
 const { rateAt } = require("../energy/rates");
+const { billAt, addDays, daysBetween } = require("../energy/billing");
 
 const MINUTE = 60 * 1000;
 const REFRESH = 5 * MINUTE;
@@ -44,6 +46,7 @@ function wsCommand(hassWs, args) {
 
 const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const ms = (t) => (typeof t === "number" ? t : Date.parse(t));
+const shortDate = (d) => `${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}`;
 const round = (n, d = 2) => Math.round(n * 10 ** d) / 10 ** d;
 // "Water Heater Energy This Month" -> "Water heater".
 const circuitName = (s) => {
@@ -75,7 +78,7 @@ class EnergyStats {
 		if (!homeStat) {
 			throw new Error("no grid energy in the Energy dashboard; set energy.stat");
 		}
-		// What a kWh and the month cost on a date. Last month may have had
+		// What a kWh and a bill's fixed charge cost on a date. The last bill may have had
 		// other prices than this one.
 		const costAt = (date) => {
 			const rate = rateAt(date);
@@ -105,9 +108,17 @@ class EnergyStats {
 		const now = new Date();
 		const today = startOfDay(now);
 		const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-		const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+		const billing = billAt(o.billStart, now);
+		if (o.billStart && !billing) {
+			console.error(`MMM-HomeAssistantDisplay: energy.billStart is not a date like "2026-12-21": ${o.billStart}`);
+		}
+		const { prev, start, next } = billing || {
+			prev: new Date(now.getFullYear(), now.getMonth() - 1, 1),
+			start: monthStart,
+			next: new Date(now.getFullYear(), now.getMonth() + 1, 1)
+		};
 		const weekStart = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6);
-		const from = weekStart < monthStart ? weekStart : monthStart;
+		const from = new Date(Math.min(weekStart, monthStart, prev));
 		const stat = (ids, period, start) => wsCommand(this.ws, {
 			type: "recorder/statistics_during_period",
 			start_time: start.toISOString(),
@@ -115,10 +126,9 @@ class EnergyStats {
 			period,
 			types: ["change"]
 		});
-		const [days, five, months, circ] = await Promise.all([
+		const [days, five, circ] = await Promise.all([
 			stat([homeStat], "day", from),
 			stat([homeStat], "5minute", today),
-			stat([homeStat], "month", lastMonthStart),
 			circuits.length ? stat(circuits.map((c) => c.energy), "month", monthStart) : {}
 		]);
 
@@ -138,16 +148,13 @@ class EnergyStats {
 			const v = byDay[d.getTime()];
 			week.push([DAYS[d.getDay()], v === undefined ? null : round(v)]);
 		}
-		let month = todayKwh;
-		for (const [t, v] of Object.entries(byDay)) {
-			if (Number(t) >= monthStart.getTime()) {
-				month += v;
-			}
-		}
-		const last = (months[homeStat] || []).find((r) => ms(r.start) < monthStart.getTime() && ms(r.start) >= lastMonthStart.getTime());
+		const since = (a, b = today) => Object.entries(byDay)
+			.reduce((sum, [t, v]) => (Number(t) >= a.getTime() && Number(t) < b.getTime() ? sum + v : sum), 0);
+		// No comparison when the statistics start after the last bill did.
+		const last = byDay[prev.getTime()] === undefined ? null : round(since(prev, start));
 
 		const cost = costAt(now);
-		const lastCost = costAt(new Date(now.getFullYear(), now.getMonth() - 1, 15));
+		const lastCost = costAt(addDays(prev, 14));
 		this.stats = {
 			price: cost.price,
 			fixed: cost.fixed,
@@ -155,12 +162,15 @@ class EnergyStats {
 			lastFixed: lastCost.fixed,
 			week,
 			today: round(todayKwh),
-			month: round(month),
-			last: last ? round(last.change) : null,
-			monthName: MONTHS[now.getMonth()],
-			lastName: MONTHS[lastMonthStart.getMonth()],
-			day: now.getDate(),
-			daysInMonth: new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(),
+			// "month" is this bill; the circuits count calendar months.
+			month: round(since(start) + todayKwh),
+			calendarMonth: round(since(monthStart) + todayKwh),
+			last,
+			monthName: MONTHS[start.getMonth()],
+			lastName: MONTHS[prev.getMonth()],
+			day: daysBetween(start, today) + 1,
+			daysInMonth: daysBetween(start, next),
+			bill: billing ? { from: shortDate(start), to: shortDate(addDays(next, -1)), billed: shortDate(billing.billed) } : null,
 			dayStart: today.getTime(),
 			circuits: circuits.map((c) => ({
 				...c,
@@ -208,6 +218,8 @@ class EnergyStats {
 			week: s.week,
 			today: s.today,
 			month: s.month,
+			calendarMonth: s.calendarMonth,
+			bill: s.bill,
 			last: s.last,
 			monthName: s.monthName,
 			lastName: s.lastName,
