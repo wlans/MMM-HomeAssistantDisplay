@@ -6,7 +6,7 @@
  */
 
 .laundry {
-	--laundry-w: 140px;
+	--laundry-w: 120px;
 	display: grid;
 	grid-template-columns: repeat(2, var(--laundry-w));
 	column-gap: 30px;

@@ -3,7 +3,7 @@
  */
 
 .ha-visual {
-	--visual-w: 170px;
+	--visual-w: 145px;
 	display: flex;
 	align-items: center;
 	gap: 22px;
@@ -14,7 +14,7 @@
 
 /* In the same entry as `laundry`: span the washer and dryer columns. */
 .laundry > .ha-visual-section { grid-column: 1 / -1; margin-top: 12px; }
-.laundry .ha-visual { --visual-w: 130px; gap: 18px; }
+.laundry .ha-visual { --visual-w: 110px; gap: 18px; }
 
 /* The dishwasher instead joins the washer and dryer: a third machine in their
  * row, with its text underneath in the laundry style. */
