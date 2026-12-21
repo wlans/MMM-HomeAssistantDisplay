@@ -121,6 +121,7 @@ function energyModel (d, currency, levels = ENERGY.levels) {
 		pace,
 		avg,
 		max,
+		topPeriod: d.topPeriod || "",
 		hogs: (d.top || []).map(([name, kwh, w]) => ({
 			name,
 			kwh,
@@ -168,6 +169,7 @@ ${energyFlowSvg()}
 <div class="en-period"><span class="en-from"></span><span class="en-billed"></span></div>
 <div class="en-chart"><div class="en-avg"></div>${cols}</div>
 <div class="en-days">${days}</div>
+<div class="en-hogs-hdr"><span class="en-hogs-l"></span><span class="en-hogs-p"></span></div>
 <div class="en-hogs"></div>
 </div>`;
 }
@@ -212,6 +214,8 @@ function energyApply (root, m) {
 			pace.style.height = px(m.pace);
 		}
 	});
+	set(".en-hogs-l", m.hogs.length ? `Top ${m.hogs.length} this month` : "");
+	set(".en-hogs-p", m.hogs.length ? m.topPeriod : "");
 	// Same circuits in the same order: change them in place, so their bars
 	// do not grow in again. Otherwise rebuild the list.
 	const box = root.querySelector(".en-hogs");

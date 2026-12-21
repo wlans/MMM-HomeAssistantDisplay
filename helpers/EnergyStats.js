@@ -171,6 +171,8 @@ class EnergyStats {
 			day: daysBetween(start, today) + 1,
 			daysInMonth: daysBetween(start, next),
 			bill: billing ? { from: shortDate(start), to: shortDate(addDays(next, -1)), billed: shortDate(billing.billed) } : null,
+			// The days the top circuits cover: "Dec 1 – 21".
+			topPeriod: shortDate(monthStart) + (today.getDate() > 1 ? ` – ${today.getDate()}` : ""),
 			dayStart: today.getTime(),
 			circuits: circuits.map((c) => ({
 				...c,
@@ -227,6 +229,7 @@ class EnergyStats {
 			daysInMonth: s.daysInMonth,
 			dayFrac: round((Date.now() - s.dayStart) / (24 * 60 * MINUTE), 3),
 			top,
+			topPeriod: s.topPeriod,
 			liveWatts: Number(o.liveWatts) || 50
 		};
 		// JSON numbers, strings, lists and objects are also Jinja literals;

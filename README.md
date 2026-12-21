@@ -451,7 +451,7 @@ Bills are counted by calendar month unless `billStart` gives roughly the day of 
 energy: { billStart: 20 }
 ```
 
-For a closer estimate, give the date a bill starts instead, `"2026-12-21"`, or a list of them, `["2026-11-19", "2026-12-21"]`. On a UI bill that is the "Next Meter Reading" date, which starts the next bill. Later starts are then estimated as the same working day of each month. The top circuits always count the calendar month.
+For a closer estimate, give the date a bill starts instead, `"2026-12-21"`, or a list of them, `["2026-11-19", "2026-12-21"]`. On a UI bill that is the "Next Meter Reading" date, which starts the next bill. Later starts are then estimated as the same working day of each month. The top circuits always count the calendar month, not the bill; the dates are shown above them.
 
 As with `laundry`, any `sections` in the same entry are ignored. Pass an object instead of `true` to change any of the defaults:
 
