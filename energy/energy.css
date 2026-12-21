@@ -26,15 +26,16 @@
 .ha-energy .en-rate { letter-spacing: 0; text-transform: none; }
 
 /* Grid -> home, like Home Assistant's Energy distribution card. */
-.ha-energy .en-flow { display: block; width: 100%; height: auto; margin-bottom: 4px; }
+.ha-energy .en-flow { display: block; width: 100%; height: auto; margin-bottom: 4px; overflow: visible; }
 .ha-energy .en-line { stroke: #2f6f96; stroke-width: 1.5; }
 .ha-energy .en-ring { fill: none; stroke: var(--en-blue); stroke-width: 2; }
 /* How much the house draws: green, yellow, orange, red. */
-.ha-energy .en-grid-ring { transition: stroke 1s; }
-.ha-energy .en-grid-ring.is-level-0 { stroke: #6fdc8c; }
-.ha-energy .en-grid-ring.is-level-1 { stroke: #f2d46d; }
-.ha-energy .en-grid-ring.is-level-2 { stroke: #ff9a5c; }
-.ha-energy .en-grid-ring.is-level-3 { stroke: #f07070; }
+.ha-energy .en-grid-ring { stroke: var(--en-level, var(--en-blue)); transition: stroke 1s; }
+.ha-energy .en-level { fill: var(--en-level); opacity: 0.85; transition: fill 1s; }
+.ha-energy .is-level-0 { --en-level: #6fdc8c; }
+.ha-energy .is-level-1 { --en-level: #f2d46d; }
+.ha-energy .is-level-2 { --en-level: #ff9a5c; }
+.ha-energy .is-level-3 { --en-level: #f07070; }
 .ha-energy .en-icon { fill: #e6e6e6; }
 .ha-energy .en-flow text { text-anchor: middle; font-size: 11px; fill: #fff; }
 .ha-energy .en-flow .en-grid-w { fill: var(--en-blue); }

@@ -42,6 +42,9 @@ const ENERGY = {
 	levels: [2000, 4000, 7000]
 };
 
+// What the grid ring's colors mean, shown beside "Grid".
+const ENERGY_LEVELS = ["normal", "elevated", "high", "very high"];
+
 const ENERGY_FLOW_PATH = 226; // px between the two rings
 
 function energySection (options) {
@@ -146,7 +149,7 @@ function energyFlowSvg () {
 <circle class="en-ring en-grid-ring" cx="${gx}" cy="${cy}" r="${R}"/>
 <path class="en-icon" transform="translate(${gx - 9} ${cy - 20}) scale(.75)" d="${tower}"/>
 <text class="en-grid-w" x="${gx}" y="${cy + 14}"></text>
-<text class="en-cap" x="${gx}" y="${cy + R + 15}">Grid</text>
+<text class="en-cap" x="${gx}" y="${cy + R + 15}">Grid<tspan class="en-level"></tspan></text>
 <circle class="en-ring" cx="${hx}" cy="${cy}" r="${R}"/>
 <path class="en-icon" transform="translate(${hx - 9} ${cy - 20}) scale(.75)" d="${home}"/>
 <text class="en-home-kwh" x="${hx}" y="${cy + 14}"></text>
@@ -180,7 +183,10 @@ function energyApply (root, m) {
 	const set = (sel, text) => { const e = root.querySelector(sel); if (e && e.textContent !== text) e.textContent = text; };
 	root.style.setProperty("--dur", `${m.dur}s`);
 	set(".en-grid-w", m.watts === null ? "—" : `${m.watts.toLocaleString()} W`);
-	root.querySelector(".en-grid-ring").setAttribute("class", `en-ring en-grid-ring${m.level === null ? "" : ` is-level-${m.level}`}`);
+	const level = m.level === null ? "" : ` is-level-${m.level}`;
+	root.querySelector(".en-grid-ring").setAttribute("class", `en-ring en-grid-ring${level}`);
+	root.querySelector(".en-level").setAttribute("class", `en-level${level}`);
+	set(".en-level", m.level === null ? "" : ` · ${ENERGY_LEVELS[Math.min(m.level, ENERGY_LEVELS.length - 1)]}`);
 	set(".en-home-kwh", `${m.today.toFixed(1)} kWh`);
 	set(".en-rate", m.rate);
 	set(".en-est-v", m.est);

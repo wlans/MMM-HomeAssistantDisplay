@@ -423,7 +423,7 @@ The dishwasher uses [Midea AC LAN](https://github.com/wuwentao/midea_ac_lan) fro
 
 Set `energy: true` to show, like Home Assistant's Energy dashboard:
 
-* the watts the house draws from the grid now and today's kWh, joined by moving dots that go faster with more watts. The grid's ring turns from green to yellow, orange and red as the house draws more;
+* the watts the house draws from the grid now and today's kWh, joined by moving dots that go faster with more watts. The grid's ring turns from green to yellow, orange and red as the house draws more, with a word beside it: normal, elevated, high or very high;
 * the estimated bill, what has been spent so far, and how it compares with the last one (the grey tick on the bar). With `billStart`, also the billing period and about when the bill comes;
 * kWh per day for the last week. Today's bar grows as it comes in; its dashed outline is where it ends at today's pace;
 * the month's top circuits and their share, with a dot on those drawing power now.
