@@ -25,8 +25,8 @@ const ENERGY = {
 	// Price per kWh and fixed charge per month. Default: energy/rates.js.
 	price: null,
 	fixedCharge: null,
-	// The day a bill starts, e.g. "2026-12-21", or a list of them. Later ones
-	// are estimated. Default: calendar months.
+	// Roughly the day of the month bills start, e.g. 20; or the date one
+	// starts, "2026-12-21", or a list. Default: calendar months.
 	billStart: null,
 	// Currency symbol before amounts.
 	currency: "$",

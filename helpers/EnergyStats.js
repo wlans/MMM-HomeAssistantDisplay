@@ -110,7 +110,7 @@ class EnergyStats {
 		const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
 		const billing = billAt(o.billStart, now);
 		if (o.billStart && !billing) {
-			console.error(`MMM-HomeAssistantDisplay: energy.billStart is not a date like "2026-12-21": ${o.billStart}`);
+			console.error(`MMM-HomeAssistantDisplay: energy.billStart is not a day of the month or a date like "2026-12-21": ${o.billStart}`);
 		}
 		const { prev, start, next } = billing || {
 			prev: new Date(now.getFullYear(), now.getMonth() - 1, 1),

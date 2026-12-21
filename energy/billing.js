@@ -1,7 +1,8 @@
-/* Billing periods from the `billStart` option of the energy display: the day a
+/* Billing periods from the `billStart` option of the energy display: roughly
+ * the day of the month bills start, as 20, or for closer estimates the date a
  * bill starts, or a list of them, as "2026-12-21" or "12/21/26".
  *
- * Start days that were not given are estimated. Utilities read a meter on
+ * Start dates that were not given are estimated. Utilities read a meter on
  * about the same working day of each month, so an estimate is the same weekday
  * number (the 15th weekday of the month, say) as the nearest given start.
  */
@@ -39,11 +40,25 @@ function estimateStart (start, months) {
 	return found;
 }
 
+// Starts on the same day of each month around a Date; the last day of shorter
+// months. null when it is not a day of the month.
+function monthlyStarts (day, now) {
+	const n = /^\d{1,2}$/.test(String(day).trim()) ? Number(day) : 0;
+	if (n < 1 || n > 31) {
+		return null;
+	}
+	return [-2, -1, 0, 1].map((i) => {
+		const end = new Date(now.getFullYear(), now.getMonth() + i + 1, 0);
+		return new Date(end.getFullYear(), end.getMonth(), Math.min(n, end.getDate()));
+	});
+}
+
 // The bill running on a Date: { prev, start, next, billed }, the starts of the
 // last, this and the next bill, and the day this one should be made out: the
 // first weekday after its last meter reading. null without a usable date.
 function billAt (billStart, now) {
-	const given = [].concat(billStart || []).map(parseDay).filter(Boolean).sort((a, b) => a - b);
+	const monthly = monthlyStarts(billStart, now);
+	const given = monthly || [].concat(billStart || []).map(parseDay).filter(Boolean).sort((a, b) => a - b);
 	if (!given.length) {
 		return null;
 	}
@@ -51,7 +66,7 @@ function billAt (billStart, now) {
 	const starts = [];
 	given.forEach((g, i) => {
 		// Estimate the months skipped since the given start before this one.
-		for (let n = 1; i > 0; n++) {
+		for (let n = 1; i > 0 && !monthly; n++) {
 			const est = estimateStart(given[i - 1], n);
 			if (daysBetween(est, g) < 15) {
 				break;

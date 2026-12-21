@@ -444,13 +444,13 @@ The kWh come from the grid source set in Home Assistant's Energy dashboard, read
 
 The price per kWh and the fixed monthly charge are in [`energy/rates.js`](energy/rates.js): United Illuminating's Rate R with UI's own supply, by the date they start, so last month keeps the prices it had. When UI changes them, add a block there as its first lines explain, then restart the mirror. For another utility or supplier, set `price` and `fixedCharge` instead. The price in use shows at the top right.
 
-Bills are counted by calendar month unless `billStart` gives the day a bill starts. On a UI bill that is the "Next Meter Reading" date, which starts the next bill:
+Bills are counted by calendar month unless `billStart` gives roughly the day of the month they start:
 
 ```javascript
-energy: { billStart: "2026-12-21" }
+energy: { billStart: 20 }
 ```
 
-Later starts are estimated as the same working day of each month, usually within a few days. To correct one, change the date when a bill comes, or give a list, `["2026-11-19", "2026-12-21"]`, so the last bill is compared over its real dates too. The top circuits always count the calendar month.
+For a closer estimate, give the date a bill starts instead, `"2026-12-21"`, or a list of them, `["2026-11-19", "2026-12-21"]`. On a UI bill that is the "Next Meter Reading" date, which starts the next bill. Later starts are then estimated as the same working day of each month. The top circuits always count the calendar month.
 
 As with `laundry`, any `sections` in the same entry are ignored. Pass an object instead of `true` to change any of the defaults:
 
@@ -461,7 +461,7 @@ energy: {
     stat: null,          // kWh sensor; default: the Energy dashboard's grid source
     price: null,         // per kWh; default: energy/rates.js
     fixedCharge: null,   // per month; default: energy/rates.js
-    billStart: null,     // "2026-12-21", or a list; default: calendar months
+    billStart: null,     // day of the month, 20, or date(s); default: calendar months
     currency: "$",
     // Default: every Emporia Vue "<name>_energy_this_month" sensor except home
     // and balance, with "<name>_power_minute_average" for its watts now.
