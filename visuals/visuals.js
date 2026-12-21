@@ -180,6 +180,7 @@ function dishwasherSvg () {
 <g class="dw-shut"><path d="M32 46 H56 L38 132 H32 Z" fill="#fff" opacity=".05"/><rect x="30" y="33" width="90" height="4.6" rx="2.3" fill="#eceef0" stroke="#74787c" stroke-width=".7"/></g>
 <g class="dw-open"><path d="M25 136 H125 L136 152 H14 Z" fill="url(#dw-steel)" stroke="#55595d" stroke-width="1"/><path d="M34 139 H116 L122 148 H28 Z" fill="#3a4046"/><rect x="14" y="152" width="122" height="4.5" rx="1.5" fill="#dcdee1"/></g>
 <g class="dw-ajar"><rect class="dw-gap" x="26" y="41" width="98" height="14" fill="#d9f0ff"/><g class="dw-door"><path d="M19 54 H131 L125 137 H25 Z" fill="#dff1fb" fill-opacity=".1" stroke="#44484d" stroke-width="3" stroke-linejoin="round"/><path d="M28 59 H54 L40 132 H31 Z" fill="#fff" opacity=".07"/><rect x="17" y="50.5" width="116" height="5.5" rx="2.5" fill="#eceef0" stroke="#74787c" stroke-width=".7"/></g>${escape}</g>
+<g class="dw-temp"><rect x="36" y="138" width="78" height="12" rx="2" fill="#0b151b" stroke="#3c4044" stroke-width=".8"/><text class="dw-temp-text" x="75" y="147.8" text-anchor="middle" font-size="10.5" font-family="Helvetica Neue, Arial, sans-serif"></text></g>
 <g transform="translate(75 89) scale(1.12)"><g class="dw-done"><circle r="17" fill="#173326" fill-opacity=".92" stroke="#6fdc8c" stroke-opacity=".35"/><path d="M-8 0 L-2.5 6 L9 -6.5" fill="none" stroke="#6fdc8c" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></g></g>
 </svg>`;
 }
@@ -196,22 +197,26 @@ function haVisualSvg (kind) {
 	return HA_VISUALS[kind]().replace(/(id="|url\(#)([\w-]+)/g, `$1$2-${n}`);
 }
 
-// "state|progress|screen|html" -> parts. `state` can be several words, such as
-// "printing nozzle-hot bed-hot"; each becomes an is-<word> class.
+// "state|progress|screen|html" -> parts. The dishwasher's screen can be
+// "screen~temperature", the latter for its bottom panel. `state` can be
+// several words, such as "printing nozzle-hot bed-hot"; each becomes an
+// is-<word> class.
 function haVisualParse (render) {
-	const [state, progress, lcd, ...html] = String(render).split("|");
+	const [state, progress, screen, ...html] = String(render).split("|");
+	const [lcd, temp] = (screen || "").replace(/[<>&]/g, "").split("~").map((t) => t.trim());
 	return {
 		classes: (state.toLowerCase().match(/[a-z-]+/g) || ["unavailable"]).map((w) => `is-${w}`).join(" "),
 		p: Math.min(1, Math.max(0, (parseFloat(progress) || 0) / 100)),
 		// Text for the appliance's own screen, if it has one.
-		lcd: (lcd || "").replace(/[<>&]/g, "").trim(),
+		lcd,
+		temp: temp || "",
 		html: html.join("|").trim()
 	};
 }
 
 function haVisualHtml (kind, render) {
 	const v = haVisualParse(render);
-	return `<div class="ha-visual ha-visual-${kind} ${v.classes}" style="--p: ${v.p}"><div class="ha-visual-art">${haVisualSvg(kind).replace("></text>", `>${v.lcd}</text>`)}</div><div class="ha-visual-info">${v.html}</div></div>`;
+	return `<div class="ha-visual ha-visual-${kind} ${v.classes}" style="--p: ${v.p}"><div class="ha-visual-art">${haVisualSvg(kind).replace("></text>", `>${v.lcd}</text>`).replace("></text>", `>${v.temp}</text>`)}</div><div class="ha-visual-info">${v.html}</div></div>`;
 }
 
 // A "hold" render means the reading is ambiguous: keep what is on screen.
@@ -235,6 +240,11 @@ function haVisualUpdate (el, kind, render) {
 	const lcd = root.querySelector("svg text");
 	if (lcd) {
 		lcd.textContent = v.lcd;
+	}
+	// Left as it was when it goes, to fade out with its text.
+	const temp = root.querySelector(".dw-temp-text");
+	if (temp && v.temp) {
+		temp.textContent = v.temp;
 	}
 	root.querySelector(".ha-visual-info").innerHTML = v.html;
 }
@@ -376,18 +386,17 @@ ${c.door && c.status ? `{%- elif door and rs == 'power_off' -%}{%- set auto = ${
 {%- set mode = ${st(c.mode)} | lower -%}
 {%- set names = ${JSON.stringify(c.modeNames || {})} -%}
 {%- set mode = '' if mode in missing + ['neutral_gear', '0'] else names[mode] if mode in names else mode | replace('_wash', '') | replace('_', ' ') | capitalize -%}
+{%- set t = ${st(c.temperature)} | float(-999) -%}
+{%- set tc = t if ${c.temperature ? `state_attr('${c.temperature}', 'unit_of_measurement')` : "none"} == '°C' else (t - 32) * 5 / 9 -%}
+{%- set temp = ((tc * 9 / 5 + 32) | round(0) | int) ~ '°F · ' ~ (tc | round(0) | int) ~ '°C' if t > -999 and s in ['running', 'drying', 'paused'] else '' -%}
 {%- if not (${c.hideWhenOff ? "true" : "false"} and s == 'off') -%}
-{{ s }}{{ ' heating' if heat else '' }}{{ ' open' if door and s != 'open' else '' }}{{ ' auto' if auto else '' }}{{ ' hold' if hold else '' }}|0|{{ 'Err' if s == 'error' else ('End' if s == 'finished' else ('%d:%02d' % (mins // 60, mins % 60) if mins > 0 else '')) }}|<div class="ha-visual-label">${c.label}</div>
+{{ s }}{{ ' heating' if heat else '' }}{{ ' temp' if temp else '' }}{{ ' open' if door and s != 'open' else '' }}{{ ' auto' if auto else '' }}{{ ' hold' if hold else '' }}|0|{{ 'Err' if s == 'error' else ('End' if s == 'finished' else ('%d:%02d' % (mins // 60, mins % 60) if mins > 0 else '')) }}{{ '~' ~ temp if temp else '' }}|<div class="ha-visual-label">${c.label}</div>
 {%- if auto -%}{%- set title = 'Auto Open' -%}
 {%- elif s == 'running' and rs not in missing -%}{%- set title = {'pre_wash': 'Pre-wash', 'wash': 'Washing', 'rinse': 'Rinsing'}.get(stage, 'Running') -%}
 {%- else -%}{%- set title = {'open': 'Door open', 'delayed': 'Delayed'}.get(s, s | capitalize) -%}{%- endif -%}
 <div class="ha-visual-value">{{ title }}</div>
 {%- if auto and s == 'drying' -%}<div class="ha-visual-note">Drying</div>
 {%- elif s in ['running', 'drying', 'paused'] and mode and rs not in missing -%}<div class="ha-visual-note">{{ mode | e }}</div>{%- endif -%}
-{%- set t = ${st(c.temperature)} | float(-999) -%}
-{%- if t > -999 and s in ['running', 'drying', 'paused'] -%}
-	{%- set tc = t if ${c.temperature ? `state_attr('${c.temperature}', 'unit_of_measurement')` : "none"} == '°C' else (t - 32) * 5 / 9 -%}
-<div class="ha-visual-note">{{ (tc * 9 / 5 + 32) | round(0) | int }}°F · {{ tc | round(0) | int }}°C</div>{%- endif -%}
 {%- if mins > 0 and s == 'delayed' -%}<div class="ha-visual-sub">Starts {{ at }}</div>
 {%- elif mins > 0 -%}<div class="ha-visual-sub">{{ left }} remaining</div>{%- if s != 'paused' -%}<div class="ha-visual-note">Done {{ at }}</div>{%- endif -%}
 {%- elif s == 'finished' or auto -%}<div class="ha-visual-sub">Dishes ready</div>

@@ -158,7 +158,8 @@
 /* ----- Dishwasher -------------------------------------------------------- */
 
 .dw-led { fill: #2b2e31; }
-.dw-lcd { fill: #9fd8ff; }
+.dw-lcd, .dw-temp-text { fill: #9fd8ff; }
+.dw-temp { opacity: 0; transition: opacity 1s; }
 .dw-dishes { opacity: 0.45; transition: opacity 1s; }
 .dw-light, .dw-water, .dw-heat { opacity: 0; transition: opacity 1.5s; }
 .dw-steam, .dw-drop { opacity: 0; }
@@ -208,6 +209,8 @@
 .ha-visual-dishwasher.is-running g:nth-of-type(3n) > .dw-drop { animation-delay: -2.2s; }
 .ha-visual-dishwasher.is-heating .dw-led { fill: #ff9a5c; }
 .ha-visual-dishwasher.is-heating .dw-heat { opacity: 1; }
+.ha-visual-dishwasher.is-temp .dw-temp { opacity: 1; }
+.ha-visual-dishwasher.is-heating .dw-temp-text { fill: #ff9a5c; }
 .ha-visual-dishwasher:is(.is-heating, .is-drying) .dw-steam { animation: dw-steam 4.5s linear infinite; }
 .ha-visual-dishwasher:is(.is-heating, .is-drying) g:nth-of-type(2n) > .dw-steam { animation-delay: -1.5s; }
 .ha-visual-dishwasher:is(.is-heating, .is-drying) g:nth-of-type(3n) > .dw-steam { animation-delay: -3s; }
