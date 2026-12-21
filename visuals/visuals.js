@@ -47,6 +47,8 @@ const DISHWASHER = {
 	errorCode: "sensor.kitchen_dishwasher_error_code",
 	door: "binary_sensor.kitchen_dishwasher_door",
 	rinseAid: "binary_sensor.kitchen_dishwasher_rinse_aid_shortage",
+	// Shown in °F and °C during a cycle.
+	temperature: "sensor.kitchen_dishwasher_temperature_2",
 	// Watts of the dishwasher's circuit: shows when it heats, and decides
 	// whether it is running only while `status` is unavailable. Above
 	// runWatts: running. Up to idleWatts: off. In between (a pause in a cycle,
@@ -327,6 +329,7 @@ function dishwasherSection (options) {
 	return {
 		class: "ha-visual-section ha-dishwasher-section",
 		visual: "dishwasher",
+		// Not temperature: it changes every few seconds. refreshTimer reads it.
 		triggerEntities: ["status", "progress", "runState", "mode", "timeRemaining", "delayRemaining", "errorCode", "door", "rinseAid", "power"].map((k) => c[k]).filter(Boolean),
 		refreshTimer: 60,
 		// The module works out when the last cycle finished from this.
@@ -381,6 +384,10 @@ ${c.door && c.status ? `{%- elif door and rs == 'power_off' -%}{%- set auto = ${
 <div class="ha-visual-value">{{ title }}</div>
 {%- if auto and s == 'drying' -%}<div class="ha-visual-note">Drying</div>
 {%- elif s in ['running', 'drying', 'paused'] and mode and rs not in missing -%}<div class="ha-visual-note">{{ mode | e }}</div>{%- endif -%}
+{%- set t = ${st(c.temperature)} | float(-999) -%}
+{%- if t > -999 and s in ['running', 'drying', 'paused'] -%}
+	{%- set tc = t if ${c.temperature ? `state_attr('${c.temperature}', 'unit_of_measurement')` : "none"} == '°C' else (t - 32) * 5 / 9 -%}
+<div class="ha-visual-note">{{ (tc * 9 / 5 + 32) | round(0) | int }}°F · {{ tc | round(0) | int }}°C</div>{%- endif -%}
 {%- if mins > 0 and s == 'delayed' -%}<div class="ha-visual-sub">Starts {{ at }}</div>
 {%- elif mins > 0 -%}<div class="ha-visual-sub">{{ left }} remaining</div>{%- if s != 'paused' -%}<div class="ha-visual-note">Done {{ at }}</div>{%- endif -%}
 {%- elif s == 'finished' or auto -%}<div class="ha-visual-sub">Dishes ready</div>
