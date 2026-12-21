@@ -37,7 +37,9 @@ const ENERGY = {
 	skipCircuits: [],
 	top: 5,
 	// A circuit drawing at least this many watts is marked as on.
-	liveWatts: 50
+	liveWatts: 50,
+	// The grid ring is green, then yellow, orange and red from these watts.
+	levels: [2000, 4000, 7000]
 };
 
 const ENERGY_FLOW_PATH = 226; // px between the two rings
@@ -49,6 +51,7 @@ function energySection (options) {
 		energyDisplay: true,
 		label: c.label,
 		currency: c.currency,
+		levels: c.levels,
 		// Sent to node_helper, which reads the statistics.
 		energy: {
 			stat: c.stat, price: c.price, fixedCharge: c.fixedCharge, billStart: c.billStart, power: c.power, circuits: c.circuits, skipCircuits: c.skipCircuits, top: c.top, liveWatts: c.liveWatts
@@ -73,7 +76,7 @@ function energyParse (render) {
 }
 
 // Everything the drawing shows, from the numbers Home Assistant sent.
-function energyModel (d, currency) {
+function energyModel (d, currency, levels = ENERGY.levels) {
 	const full = d.week.filter((v) => v[1] !== null).map((v) => v[1]);
 	const avg = full.length ? full.reduce((a, b) => a + b, 0) / full.length : d.today / Math.max(d.dayFrac, 0.05);
 	// Rest of the bill at last week's daily average.
@@ -95,6 +98,8 @@ function energyModel (d, currency) {
 	}
 	return {
 		watts: d.w,
+		// 0 (green) to 3 (red); null without a reading.
+		level: d.w === null ? null : levels.filter((l) => d.w >= l).length,
 		// More watts, faster dots: 9 s across at idle down to 4 s from 5 kW.
 		// Whole seconds, as the dots jump a little when it changes.
 		dur: Math.round(Math.max(4, 9 - (d.w || 0) / 1000)),
@@ -138,7 +143,7 @@ function energyFlowSvg () {
 	const dots = [0, 1, 2].map((i) => `<circle class="en-dot" style="animation-delay: calc(var(--dur) * -${i} / 3)" cx="${gx + R}" cy="${cy}" r="3.2"/>`).join("");
 	return `<svg class="en-flow" viewBox="0 0 ${hx + R + 13} 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <line class="en-line" x1="${gx + R}" y1="${cy}" x2="${hx - R}" y2="${cy}"/>${dots}
-<circle class="en-ring" cx="${gx}" cy="${cy}" r="${R}"/>
+<circle class="en-ring en-grid-ring" cx="${gx}" cy="${cy}" r="${R}"/>
 <path class="en-icon" transform="translate(${gx - 9} ${cy - 20}) scale(.75)" d="${tower}"/>
 <text class="en-grid-w" x="${gx}" y="${cy + 14}"></text>
 <text class="en-cap" x="${gx}" y="${cy + R + 15}">Grid</text>
@@ -175,6 +180,7 @@ function energyApply (root, m) {
 	const set = (sel, text) => { const e = root.querySelector(sel); if (e && e.textContent !== text) e.textContent = text; };
 	root.style.setProperty("--dur", `${m.dur}s`);
 	set(".en-grid-w", m.watts === null ? "—" : `${m.watts.toLocaleString()} W`);
+	root.querySelector(".en-grid-ring").setAttribute("class", `en-ring en-grid-ring${m.level === null ? "" : ` is-level-${m.level}`}`);
 	set(".en-home-kwh", `${m.today.toFixed(1)} kWh`);
 	set(".en-rate", m.rate);
 	set(".en-est-v", m.est);
@@ -222,7 +228,7 @@ function energyHtml (section, render) {
 	if (!d) {
 		return "";
 	}
-	const m = energyModel(d, section.currency || "$");
+	const m = energyModel(d, section.currency || "$", section.levels);
 	const tmp = document.createElement("div");
 	tmp.innerHTML = energySkeleton(section, m);
 	energyApply(tmp.firstElementChild, m);
@@ -236,7 +242,7 @@ function energyUpdate (el, section, render) {
 	if (!d) {
 		return;
 	}
-	const m = energyModel(d, section.currency || "$");
+	const m = energyModel(d, section.currency || "$", section.levels);
 	if (!root || root.querySelectorAll(".en-col").length !== m.bars.length) {
 		el.innerHTML = energyHtml(section, render);
 		return;
