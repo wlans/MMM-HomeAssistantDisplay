@@ -435,19 +435,27 @@ Set `energy: true` to show, like Home Assistant's Energy dashboard:
         host: "YOUR_HA_HOST",
         token: "YOUR_LONG_LIVED_TOKEN",
         title: "",
-        energy: true
+        energy: true,
+        openeiApiKey: "YOUR_OPENEI_KEY"   // optional, see below
     }
 }
 ```
 
-The kWh and price come from the grid source set in Home Assistant's Energy dashboard, read from its statistics about every 5 minutes. The estimate is the month so far plus the last 6 days' average for the days left; a fixed monthly charge is not included. As with `laundry`, any `sections` in the same entry are ignored. Pass an object instead of `true` to change any of the defaults:
+The kWh come from the grid source set in Home Assistant's Energy dashboard, read from its statistics about every 5 minutes. The estimate is the month so far plus the last 6 days' average for the days left.
+
+With `openeiApiKey` ([free key](https://apps.openei.org/services/api/signup/)), the price per kWh and the fixed monthly charge are the utility's current ones from OpenEI's Utility Rate Database, read once a day, and last month is priced at the rate it had. The default is United Illuminating's Residential Service with its standard supply. If you buy supply from another company, add its price to UI's delivery price and set the sum as `price`. OpenEI is only contacted for an entry with `energy` on and a key set. Without a key, or until OpenEI answers, the price is the Energy dashboard's and no fixed charge is added. The database can lag behind a rate change, so compare the price shown at the top right with your bill now and then.
+As with `laundry`, any `sections` in the same entry are ignored. Pass an object instead of `true` to change any of the defaults:
 
 ```javascript
 energy: {
     label: "Energy",
     power: "sensor.home_power_minute_average",   // whole house, watts now
     stat: null,          // kWh sensor; default: the Energy dashboard's grid source
-    price: null,         // per kWh; default: the Energy dashboard's price
+    utility: 19497,      // EIA number of the utility, for OpenEI
+    rateName: "Residential Service",
+    service: "Delivery with Standard Offer",   // its service type at OpenEI
+    price: null,         // per kWh, instead of OpenEI's or the dashboard's
+    fixedCharge: null,   // per month, instead of OpenEI's
     currency: "$",
     // Default: every Emporia Vue "<name>_energy_this_month" sensor except home
     // and balance, with "<name>_power_minute_average" for its watts now.

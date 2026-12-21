@@ -2,11 +2,14 @@
  *
  *   - kWh per day for the last week, today so far, this month and last month,
  *     from the statistics behind Home Assistant's Energy dashboard;
- *   - the price per kWh, from the Energy dashboard's settings;
+ *   - the price per kWh and monthly charge: from the options, else the
+ *     utility's rate at OpenEI (UtilityRate.js), else the Energy dashboard;
  *   - this month's kWh per circuit, and each circuit's watts now.
  *
  * Statistics are read again at most every 5 minutes; watts on every render.
  */
+const { utilityRates, rateAt } = require("./UtilityRate");
+
 const MINUTE = 60 * 1000;
 const REFRESH = 5 * MINUTE;
 const TIMEOUT = 20 * 1000;
@@ -53,7 +56,8 @@ const circuitName = (s) => {
 
 class EnergyStats {
 	// options: see ENERGY in energy/energy.js.
-	constructor(hassWs, options) {
+	constructor(hassWs, options, onError) {
+		this.onError = onError || (() => {});
 		this.ws = hassWs;
 		this.o = options || {};
 		this.stats = null;
@@ -63,9 +67,10 @@ class EnergyStats {
 
 	async load() {
 		const o = this.o;
-		const [prefs, states] = await Promise.all([
+		const [prefs, states, rates] = await Promise.all([
 			wsCommand(this.ws, { type: "energy/get_prefs" }).catch(() => ({})),
-			wsCommand(this.ws, { type: "get_states" })
+			wsCommand(this.ws, { type: "get_states" }),
+			utilityRates(o.openei, this.onError)
 		]);
 		const grid = (prefs.energy_sources || []).find((s) => s.type === "grid") || {};
 		const homeStat = o.stat || grid.stat_energy_from || (grid.flow_from && grid.flow_from[0] && grid.flow_from[0].stat_energy_from);
@@ -79,6 +84,19 @@ class EnergyStats {
 		if (!(price > 0) && grid.entity_energy_price) {
 			const p = states.find((s) => s.entity_id === grid.entity_energy_price);
 			price = p ? Number(p.state) : 0;
+		}
+
+		// What a kWh and the monthly charge cost at a time. Last month may have
+		// had another rate than this one.
+		const costAt = (time) => {
+			const rate = rates ? rateAt(rates, o.openei, time) : null;
+			return {
+				price: Number(o.price) > 0 ? Number(o.price) : (rate ? rate.price : price),
+				fixed: o.fixedCharge !== null && o.fixedCharge !== undefined ? Number(o.fixedCharge) || 0 : (rate ? rate.fixed : 0)
+			};
+		};
+		if (rates && !rateAt(rates, o.openei, Date.now())) {
+			this.onError(`OpenEI has no fixed "${o.openei.rateName}" (${o.openei.service}) rate for utility ${o.openei.utility}`);
 		}
 
 		// Circuits: configured, or every "<name>_energy_this_month" sensor
@@ -141,8 +159,13 @@ class EnergyStats {
 		}
 		const last = (months[homeStat] || []).find((r) => ms(r.start) < monthStart.getTime() && ms(r.start) >= lastMonthStart.getTime());
 
+		const cost = costAt(now.getTime());
+		const lastCost = costAt(new Date(now.getFullYear(), now.getMonth() - 1, 15).getTime());
 		this.stats = {
-			price,
+			price: cost.price,
+			fixed: cost.fixed,
+			lastPrice: lastCost.price,
+			lastFixed: lastCost.fixed,
 			week,
 			today: round(todayKwh),
 			month: round(month),
@@ -192,6 +215,9 @@ class EnergyStats {
 		const data = {
 			w: watts(o.power),
 			price: s.price,
+			fixed: s.fixed,
+			lastPrice: s.lastPrice,
+			lastFixed: s.lastFixed,
 			week: s.week,
 			today: s.today,
 			month: s.month,

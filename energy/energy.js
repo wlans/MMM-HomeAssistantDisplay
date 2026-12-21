@@ -19,10 +19,18 @@ const ENERGY = {
 	label: "Energy",
 	// Watts of the whole house, now.
 	power: "sensor.home_power_minute_average",
-	// kWh statistic and price per kWh. Default: the grid and price set in
-	// Home Assistant's Energy dashboard.
+	// kWh statistic. Default: the grid set in Home Assistant's Energy dashboard.
 	stat: null,
+	// With the module's `openeiApiKey`: the residential rate to look up.
+	// 19497 is United Illuminating (its EIA number). The service includes
+	// UI's own supply; "Delivery" leaves supply out.
+	utility: 19497,
+	rateName: "Residential Service",
+	service: "Delivery with Standard Offer",
+	// Price per kWh and fixed charge per month, to use instead. Without these
+	// or a key: the Energy dashboard's price, and no fixed charge.
 	price: null,
+	fixedCharge: null,
 	// Currency symbol before amounts.
 	currency: "$",
 	// Circuits: [{ name, energy, power }], energy a kWh-this-month sensor.
@@ -37,7 +45,7 @@ const ENERGY = {
 
 const ENERGY_FLOW_PATH = 226; // px between the two rings
 
-function energySection (options) {
+function energySection (options, openeiApiKey) {
 	const c = { ...ENERGY, ...(typeof options === "object" ? options : {}) };
 	return {
 		class: "ha-energy-section",
@@ -45,7 +53,10 @@ function energySection (options) {
 		label: c.label,
 		currency: c.currency,
 		// Sent to node_helper, which reads the statistics.
-		energy: { stat: c.stat, price: c.price, power: c.power, circuits: c.circuits, skipCircuits: c.skipCircuits, top: c.top, liveWatts: c.liveWatts },
+		energy: {
+			openei: openeiApiKey ? { apiKey: openeiApiKey, utility: c.utility, rateName: c.rateName, service: c.service } : null,
+			stat: c.stat, price: c.price, fixedCharge: c.fixedCharge, power: c.power, circuits: c.circuits, skipCircuits: c.skipCircuits, top: c.top, liveWatts: c.liveWatts
+		},
 		triggerEntities: [c.power].filter(Boolean),
 		refreshTimer: 60,
 		// "energy|<json>": the REST client would parse bare JSON into an object,
@@ -72,14 +83,19 @@ function energyModel (d, currency) {
 	// Rest of the month at last week's daily average.
 	const daysLeft = d.daysInMonth - d.day + Math.max(0, 1 - d.dayFrac);
 	const estKwh = d.month + avg * daysLeft;
-	const money = (kwh) => (d.price > 0 ? `${currency}${Math.round(kwh * d.price).toLocaleString()}` : `${Math.round(kwh).toLocaleString()} kWh`);
+	// Bills include the whole month's fixed charge. Without a price: kWh.
+	const priced = d.price > 0;
+	const bill = (kwh) => (priced ? kwh * d.price + (d.fixed || 0) : kwh);
+	const amount = (v) => (priced ? `${currency}${Math.round(v).toLocaleString()}` : `${Math.round(v).toLocaleString()} kWh`);
+	const est = bill(estKwh);
+	const sofar = bill(d.month);
+	const last = !d.last ? null : (priced ? d.last * (d.lastPrice || d.price) + (d.lastFixed || 0) : d.last);
 	const pace = d.dayFrac >= 0.2 ? d.today / d.dayFrac : avg;
 	const max = Math.max(1, ...full, d.today, pace) * 1.05;
 	let trend = null;
 	if (d.last) {
-		const diff = (estKwh - d.last) * (d.price > 0 ? d.price : 1);
-		const amt = d.price > 0 ? `${currency}${Math.abs(Math.round(diff)).toLocaleString()}` : `${Math.abs(Math.round(diff))} kWh`;
-		trend = { up: diff >= 0, text: `${diff >= 0 ? "▲" : "▼"} ${amt} vs ${d.lastName.slice(0, 3)}` };
+		const diff = est - last;
+		trend = { up: diff >= 0, text: `${diff >= 0 ? "▲" : "▼"} ${amount(Math.abs(diff))} vs ${d.lastName.slice(0, 3)}` };
 	}
 	return {
 		watts: d.w,
@@ -87,12 +103,13 @@ function energyModel (d, currency) {
 		// Whole seconds, as the dots jump a little when it changes.
 		dur: Math.round(Math.max(4, 9 - (d.w || 0) / 1000)),
 		today: d.today,
-		est: money(estKwh),
+		rate: priced ? `${currency}${d.price.toFixed(3)}/kWh` : "",
+		est: amount(est),
 		estLabel: `est. ${d.monthName.slice(0, 3)} bill`,
-		sofar: money(d.month),
-		spent: estKwh > 0 ? d.month / estKwh : 0,
-		lastTick: d.last && estKwh > 0 ? Math.min(1, d.last / Math.max(estKwh, d.last)) : null,
-		lastText: d.last ? `${d.lastName}: ${money(d.last)}` : "",
+		sofar: amount(sofar),
+		spent: est > 0 ? sofar / est : 0,
+		lastTick: last && est > 0 ? Math.min(1, last / est) : null,
+		lastText: d.last ? `${d.lastName}: ${amount(last)}` : "",
 		trend,
 		bars: d.week.map(([label, v]) => ({ label: label.charAt(0), v })).concat([{ label: "Today", v: d.today, today: true }]),
 		pace,
@@ -138,7 +155,7 @@ function energySkeleton (section, m) {
 	const cols = m.bars.map((b) => `<div class="en-col${b.today ? " en-today" : ""}">${b.today ? "<div class=\"en-pace\"></div>" : ""}<div class="en-val"></div><div class="en-bar"></div></div>`).join("");
 	const days = m.bars.map((b) => `<div${b.today ? " class=\"en-today\"" : ""}>${energyEsc(b.label)}</div>`).join("");
 	return `<div class="ha-energy">
-<div class="en-hdr">${energyEsc(section.label || "Energy")}</div>
+<div class="en-hdr"><span>${energyEsc(section.label || "Energy")}</span><span class="en-rate"></span></div>
 ${energyFlowSvg()}
 <div class="en-bill"><div class="en-est"><span class="en-est-v"></span><small class="en-est-l"></small></div><div class="en-sofar"><b></b> so far<span class="en-trend"></span></div></div>
 <div class="en-track"><div class="en-spent"></div><div class="en-last"></div></div>
@@ -160,6 +177,7 @@ function energyApply (root, m) {
 	root.style.setProperty("--dur", `${m.dur}s`);
 	set(".en-grid-w", m.watts === null ? "—" : `${m.watts.toLocaleString()} W`);
 	set(".en-home-kwh", `${m.today.toFixed(1)} kWh`);
+	set(".en-rate", m.rate);
 	set(".en-est-v", m.est);
 	set(".en-est-l", m.estLabel);
 	set(".en-sofar b", m.sofar);
