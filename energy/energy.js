@@ -83,8 +83,9 @@ function energyModel (d, currency) {
 	}
 	return {
 		watts: d.w,
-		// More watts, faster dots: 4 s across at idle down to 0.8 s.
-		dur: Math.round(Math.max(0.8, 4 - (d.w || 0) / 700) * 2) / 2,
+		// More watts, faster dots: 9 s across at idle down to 4 s from 5 kW.
+		// Whole seconds, as the dots jump a little when it changes.
+		dur: Math.round(Math.max(4, 9 - (d.w || 0) / 1000)),
 		today: d.today,
 		est: money(estKwh),
 		estLabel: `est. ${d.monthName.slice(0, 3)} bill`,

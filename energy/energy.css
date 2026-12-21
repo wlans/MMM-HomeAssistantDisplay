@@ -3,7 +3,7 @@
 .ha-energy {
 	--en-blue: #4fc3f7;
 	--en-bar: #2e5f80;
-	--dur: 3s;
+	--dur: 8s;
 
 	width: 360px;
 	text-align: left;
@@ -77,7 +77,7 @@
 	background: linear-gradient(0deg, #1f6f99, var(--en-blue), #1f6f99);
 	background-size: 100% 200%;
 	box-shadow: 0 0 10px rgba(79, 195, 247, 0.35);
-	animation: en-grow-y 1.2s ease both, en-slide-y 3s linear 1.2s infinite;
+	animation: en-grow-y 1.2s ease both, en-slide-y 8s linear 1.2s infinite;
 }
 /* Where today ends at its pace so far. */
 .ha-energy .en-pace {
@@ -115,7 +115,7 @@
 .ha-energy .en-hog.is-live .en-fill {
 	background: linear-gradient(90deg, #1f6f99, var(--en-blue), #1f6f99);
 	background-size: 200% 100%;
-	animation: en-grow-x 1.2s ease both, en-slide-x 1.5s linear 1.2s infinite;
+	animation: en-grow-x 1.2s ease both, en-slide-x 6s linear 1.2s infinite;
 }
 .ha-energy .en-kwh { text-align: right; white-space: nowrap; }
 .ha-energy .en-kwh small { margin-left: 3px; color: #777; font-size: 11px; }
